@@ -52,6 +52,7 @@ const SORTS = { id: "id", price: "list_price", acres: "lot_acres", year_built: "
 const FIELDS = `id::int, apn, address, city, zip, county, property_type, status, zoning_code,
   bedrooms, bathrooms::float8, living_sqft, lot_acres::float8, year_built, list_price`;
 const HAS_LIEN = "EXISTS (SELECT 1 FROM liens l WHERE l.property_id = p.id) AS has_lien";
+const STAGE = "(SELECT stage FROM saved_properties v WHERE v.property_id = p.id) AS stage";
 
 export class BadRequest extends Error {
   statusCode = 400;
@@ -117,7 +118,7 @@ export async function searchProperties(db: pg.Pool, search: Search) {
     ? `JOIN property_scores sc ON sc.property_id = p.id AND sc.deal_type = ${param(search.deal)}`
     : "";
   const { rows } = await db.query(
-    `SELECT ${FIELDS}, ${HAS_LIEN}${ranked ? ", sc.score, sc.parts" : ""} FROM properties p ${ranked}
+    `SELECT ${FIELDS}, ${HAS_LIEN}, ${STAGE}${ranked ? ", sc.score, sc.parts" : ""} FROM properties p ${ranked}
      ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
      ORDER BY ${orderBy.replace(/\b(id|list_price|lot_acres|year_built|score)\b/g, (name) => `${name === "score" ? "sc" : "p"}.${name}`)} LIMIT ${param(search.limit + 1)}`,
     values,

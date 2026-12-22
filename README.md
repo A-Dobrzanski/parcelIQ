@@ -30,6 +30,11 @@ Pick a deal type under "Rank for". Active listings without a lien are scored 0 t
 against nearby sales, age and lot size. Scores are rebuilt by `npm run data:import`. They rank what
 to look at first; the data has no condition, repair costs or rents.
 
+## Pipeline
+
+Save a search result, then track its stage, next step, offer and notes under "Pipeline".
+Saved entries live only in your database: `docker compose down -v` deletes them.
+
 ## Design decisions
 
 - Assessed value is stored apart from real market value; tax figures are estimates.

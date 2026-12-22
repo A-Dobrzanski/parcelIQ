@@ -1,7 +1,7 @@
-import type { ScoreParts } from "../../../packages/shared/src/index";
+import type { DealType, ScoreParts, Stage } from "../../../packages/shared/src/index";
 
 export interface Property {
-  has_lien: boolean; score?: number; parts?: ScoreParts;
+  has_lien: boolean; stage: Stage | null; score?: number; parts?: ScoreParts;
   id: number; address: string; city: string; county: string; zip: string;
   property_type: string; status: string; zoning_code: string;
   bedrooms: number | null; bathrooms: number | null; living_sqft: number | null;
@@ -15,3 +15,26 @@ export async function searchProperties(query: string, signal: AbortSignal): Prom
   if (!res.ok || !body) throw new Error(body?.message ?? "The search service is not responding.");
   return body;
 }
+
+export interface SavedProperty {
+  property_id: number; stage: Stage; deal_type: DealType;
+  next_step: string | null; due_date: string | null; offer_amount: number | null;
+  address: string; city: string; zip: string; status: string; list_price: number | null; has_lien: boolean;
+  events: { id: number; kind: "note" | "stage"; body: string; created_at: string }[];
+}
+
+async function send(method: string, url: string, body?: object) {
+  const res = await fetch(url, {
+    method,
+    headers: body ? { "content-type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? "The change was not saved.");
+  return res;
+}
+
+export const listPipeline = async (): Promise<SavedProperty[]> => (await (await send("GET", "/api/pipeline")).json()).items;
+export const saveProperty = (property_id: number, deal_type: DealType) => send("POST", "/api/pipeline", { property_id, deal_type });
+export const updateSaved = (id: number, changes: object) => send("PATCH", `/api/pipeline/${id}`, changes);
+export const addNote = (id: number, body: string) => send("POST", `/api/pipeline/${id}/notes`, { body });
+export const removeSaved = (id: number) => send("DELETE", `/api/pipeline/${id}`);

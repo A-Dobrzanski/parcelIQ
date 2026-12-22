@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import pg from "pg";
 import { z } from "zod";
 import { getExtent, getMapData, mapSchema, extentSchema } from "./map";
+import { addNote, listPipeline, noteSchema, removeSaved, saveProperty, saveSchema, updateSaved, updateSchema } from "./pipeline";
 import { BadRequest, getProperty, searchProperties, searchSchema } from "./search";
 
 const idSchema = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
@@ -24,6 +25,25 @@ export function buildApp(db = new pg.Pool({ connectionString: process.env.DATABA
   app.get<{ Params: { id: string } }>("/api/properties/:id", async (request, reply) => {
     const property = await getProperty(db, parse(idSchema, request.params.id));
     return property ?? reply.code(404).send({ message: "property not found" });
+  });
+
+  const missing = { message: "not found" };
+  app.get("/api/pipeline", async () => listPipeline(db));
+  app.post("/api/pipeline", async (request, reply) => {
+    const result = await saveProperty(db, parse(saveSchema, request.body));
+    return result ? reply.code(result.created ? 201 : 200).send(result) : reply.code(404).send(missing);
+  });
+  app.patch<{ Params: { id: string } }>("/api/pipeline/:id", async (request, reply) => {
+    const found = await updateSaved(db, parse(idSchema, request.params.id), parse(updateSchema, request.body));
+    return reply.code(found ? 204 : 404).send(found ? undefined : missing);
+  });
+  app.post<{ Params: { id: string } }>("/api/pipeline/:id/notes", async (request, reply) => {
+    const found = await addNote(db, parse(idSchema, request.params.id), parse(noteSchema, request.body).body);
+    return reply.code(found ? 201 : 404).send(found ? undefined : missing);
+  });
+  app.delete<{ Params: { id: string } }>("/api/pipeline/:id", async (request, reply) => {
+    const found = await removeSaved(db, parse(idSchema, request.params.id));
+    return reply.code(found ? 204 : 404).send(found ? undefined : missing);
   });
   return app;
 }

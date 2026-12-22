@@ -23,3 +23,11 @@ export interface ScoreParts {
   age?: { points: number; max: number; year_built: number };
   lot?: { points: number; max: number; ratio: number };
 }
+
+export const STAGES = ["watching", "researching", "contacted", "offer_made", "under_contract", "closed", "passed"] as const;
+export type Stage = (typeof STAGES)[number];
+export const STAGE_LABELS: Record<Stage, string> = {
+  watching: "Watching", researching: "Researching", contacted: "Contacted", offer_made: "Offer made",
+  under_contract: "Under contract", closed: "Closed", passed: "Passed",
+};
+export const DEAL_LABELS: Record<DealType, string> = { flip: "Fix-and-flip", hold: "Fix-and-hold", land: "Buildable land" };

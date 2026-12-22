@@ -6,7 +6,7 @@
 .filters label { display: grid; gap: 0.2rem; }
 .filters fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; border: 0; margin: 0; padding: 0; min-width: 0; }
 .filters legend { padding: 0 0 0.2rem; }
-.page input, .page select, .page button { font: inherit; color: inherit; min-width: 0; padding: 0.4rem 0.55rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+.page input, .page select, .page textarea, .page button { font: inherit; color: inherit; min-width: 0; padding: 0.4rem 0.55rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
 .page button { cursor: pointer; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .page button.secondary { background: none; color: var(--accent); }
 .page button:disabled { opacity: 0.4; cursor: default; }
@@ -29,3 +29,17 @@
 .lien { color: #c2410c; font-weight: 600; }
 .breakdown summary { cursor: pointer; font-weight: 700; }
 .breakdown ul { margin: 0.3rem 0 0; padding-left: 1rem; min-width: 16rem; white-space: normal; font-size: 0.85rem; }
+.nav { display: flex; gap: 1rem; margin-bottom: 0.5rem; }
+.nav a { color: var(--accent); }
+.nav a[aria-current="page"] { font-weight: 700; text-decoration: none; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 1rem; align-items: start; }
+.card { border: 1px solid var(--line); border-radius: 6px; padding: 0.75rem; }
+.card h3 { margin: 0; font-size: 1rem; }
+.card p { margin: 0.3rem 0; }
+.fields { display: grid; gap: 0.4rem; margin: 0.6rem 0; }
+.fields label { display: grid; gap: 0.15rem; }
+.history { padding-left: 1rem; font-size: 0.85rem; overflow-wrap: anywhere; }
+.history time { color: var(--muted); }
+.save { margin-top: 0.25rem; font-size: 0.85rem; }
+.save a { color: var(--accent); }
+.page .save button { padding: 0.1rem 0.5rem; }

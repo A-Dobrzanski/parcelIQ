@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
+import type { DealType } from "../../../packages/shared/src/index";
 import { type Page, searchProperties } from "./api";
 import styles from "./App.module.css";
 import { Filters } from "./Filters";
 import { MapView } from "./MapView";
+import { Nav } from "./Nav";
+import { SaveButton } from "./SaveButton";
 import { Score } from "./Score";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -51,6 +54,7 @@ export function App() {
   return (
     <main className={styles.page}>
       <h1>ParcelIQ</h1>
+      <Nav current="search" />
       <p className={styles.note}>Synthetic data for development. These are not real properties.</p>
       <div className={styles.layout}>
         <Filters key={query} params={params} onSearch={(next) => go(next)} />
@@ -83,7 +87,9 @@ export function App() {
                   {page.items.map((p) => (
                     <tr key={p.id}>
                       {p.parts && <td><Score score={p.score!} parts={p.parts} land={p.property_type === "land"} /></td>}
-                      <td>{p.address}<span>{p.city} {p.zip}</span>{p.has_lien && <span className={styles.lien}>Has lien</span>}</td>
+                      <td>{p.address}<span>{p.city} {p.zip}</span>{p.has_lien && <span className={styles.lien}>Has lien</span>}
+                        <div className={styles.save}><SaveButton id={p.id} address={p.address} stage={p.stage}
+                          deal={(params.get("deal") as DealType | null) ?? (p.property_type === "land" ? "land" : "flip")} /></div></td>
                       <td>{p.county}</td>
                       <td>{p.property_type.replaceAll("_", " ")}</td>
                       <td>{p.status.replaceAll("_", " ")}</td>
