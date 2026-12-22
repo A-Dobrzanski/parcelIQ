@@ -87,7 +87,7 @@ export function App() {
                   {page.items.map((p) => (
                     <tr key={p.id}>
                       {p.parts && <td><Score score={p.score!} parts={p.parts} land={p.property_type === "land"} /></td>}
-                      <td>{p.address}<span>{p.city} {p.zip}</span>{p.has_lien && <span className={styles.lien}>Has lien</span>}
+                      <td><a href={`/?view=report&id=${p.id}`}>{p.address}</a><span>{p.city} {p.zip}</span>{p.has_lien && <span className={styles.lien}>Has lien</span>}
                         <div className={styles.save}><SaveButton id={p.id} address={p.address} stage={p.stage}
                           deal={(params.get("deal") as DealType | null) ?? (p.property_type === "land" ? "land" : "flip")} /></div></td>
                       <td>{p.county}</td>

@@ -3,6 +3,7 @@ import pg from "pg";
 import { z } from "zod";
 import { getExtent, getMapData, mapSchema, extentSchema } from "./map";
 import { addNote, listPipeline, noteSchema, removeSaved, saveProperty, saveSchema, updateSaved, updateSchema } from "./pipeline";
+import { getReport } from "./report";
 import { BadRequest, getProperty, searchProperties, searchSchema } from "./search";
 
 const idSchema = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
@@ -28,6 +29,10 @@ export function buildApp(db = new pg.Pool({ connectionString: process.env.DATABA
   });
 
   const missing = { message: "not found" };
+  app.get<{ Params: { id: string } }>("/api/properties/:id/report", async (request, reply) => {
+    const report = await getReport(db, parse(idSchema, request.params.id));
+    return report ?? reply.code(404).send({ message: "property not found" });
+  });
   app.get("/api/pipeline", async () => listPipeline(db));
   app.post("/api/pipeline", async (request, reply) => {
     const result = await saveProperty(db, parse(saveSchema, request.body));

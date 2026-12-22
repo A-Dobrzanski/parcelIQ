@@ -3,3 +3,7 @@
   :root { --bg: #101a16; --ink: #e6eeea; --muted: #9db0a7; --line: #2c3d35; --accent: #8fd0b4; --on-accent: #10231b; }
 }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+@page { margin: 0.5in; }
+@media print {
+  :root { color-scheme: light; --bg: #fff; --ink: #000; --muted: #444; --line: #ccc; --accent: #000; --on-accent: #fff; }
+}

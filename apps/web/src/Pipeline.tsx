@@ -73,7 +73,7 @@ function Card({ item, run }: { item: SavedProperty; run: (change: Promise<unknow
 
   return (
     <article id={`property-${item.property_id}`} className={styles.card} aria-label={item.address}>
-      <h3>{item.address}</h3>
+      <h3><a href={`/?view=report&id=${item.property_id}`}>{item.address}</a></h3>
       <p className={styles.note}>
         {item.city} {item.zip} · {item.list_price === null ? "Not listed" : money.format(item.list_price)} · {item.status.replace("_", " ")}
       </p>

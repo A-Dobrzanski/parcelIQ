@@ -38,3 +38,18 @@ export const saveProperty = (property_id: number, deal_type: DealType) => send("
 export const updateSaved = (id: number, changes: object) => send("PATCH", `/api/pipeline/${id}`, changes);
 export const addNote = (id: number, body: string) => send("POST", `/api/pipeline/${id}/notes`, { body });
 export const removeSaved = (id: number) => send("DELETE", `/api/pipeline/${id}`);
+
+export interface Report {
+  property: Property & {
+    rmv_land: number; rmv_improvement: number; assessed_value: number; tax_rate_per_1000: number; estimated_annual_tax: number;
+    sales: { sale_date: string; sale_price: number }[];
+    liens: { lien_type: string; amount: number; recorded_date: string }[];
+    scores: { deal_type: DealType; score: number; parts: ScoreParts }[];
+  };
+  nearby: {
+    months: 12 | 24; total: number; median: number | null;
+    sales: { address: string; city: string; living_sqft: number | null; lot_acres: number | null; sale_price: number; sale_date: string; unit_price: number; miles: number }[];
+  };
+  saved: SavedProperty | null;
+}
+export const getReport = async (id: number): Promise<Report> => (await send("GET", `/api/properties/${id}/report`)).json();

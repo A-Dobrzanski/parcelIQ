@@ -66,6 +66,16 @@ describe.skipIf(!url)("scoring", () => {
     expect(detail.scores).toEqual([]);
   });
 
+  test("reports the same nearby sales the score was based on", async () => {
+    const { nearby, property, saved } = (await app.inject({ url: `/api/properties/${ids.cheap}/report` })).json();
+    const { price } = property.scores[0].parts;
+    expect([nearby.total, nearby.median, nearby.months]).toEqual([price.comps, price.median, price.months]);
+    expect(nearby.sales).toHaveLength(5);
+    expect(nearby.sales[0]).toMatchObject({ sale_price: 200000, unit_price: 200, miles: 0 });
+    expect(saved).toBeNull();
+    expect((await app.inject({ url: "/api/properties/999999999/report" })).statusCode).toBe(404);
+  });
+
   test("needs a deal type to sort by score", async () => {
     expect((await app.inject({ url: "/api/properties?sort=score" })).statusCode).toBe(400);
   });

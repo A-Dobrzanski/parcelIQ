@@ -35,6 +35,11 @@ to look at first; the data has no condition, repair costs or rents.
 Save a search result, then track its stage, next step, offer and notes under "Pipeline".
 Saved entries live only in your database: `docker compose down -v` deletes them.
 
+## Property summary
+
+Click an address to open a one-page summary, then Print to get a PDF. Your pipeline notes are left
+out unless you tick "Include my notes".
+
 ## Design decisions
 
 - Assessed value is stored apart from real market value; tax figures are estimates.

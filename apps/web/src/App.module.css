@@ -43,3 +43,27 @@
 .save { margin-top: 0.25rem; font-size: 0.85rem; }
 .save a { color: var(--accent); }
 .page .save button { padding: 0.1rem 0.5rem; }
+td a, .card h3 a { color: var(--accent); }
+.report { max-width: 50rem; margin: 0 auto; padding: 1rem; }
+.report h1 { margin: 0.5rem 0 0; font-size: 1.5rem; }
+.report h2 { margin: 1rem 0 0.35rem; font-size: 1.05rem; border-bottom: 1px solid var(--line); }
+.report h3 { margin: 0.4rem 0 0; font-size: 0.95rem; }
+.report p, .report ul { margin: 0.3rem 0; }
+.report table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.report th, .report td { text-align: left; padding: 0.15rem 0.4rem 0.15rem 0; }
+.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem 1rem; margin: 0.5rem 0; }
+.facts dt { color: var(--muted); font-size: 0.75rem; }
+.facts dd { margin: 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.toolbar a { color: var(--accent); }
+.scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0 1.5rem; }
+.scores ul { padding-left: 1.1rem; }
+@media (max-width: 40rem) { .facts { grid-template-columns: repeat(2, 1fr); } .report table { display: block; overflow-x: auto; } }
+@media print {
+  .toolbar { display: none; }
+  .report { max-width: none; padding: 0; font-size: 12px; }
+  .report h1 { margin-top: 0; }
+  .report h2 { margin-top: 0.6rem; break-after: avoid; }
+  .report section, .report tr { break-inside: avoid; }
+  .scores { grid-template-columns: 1fr 1fr; }
+}
