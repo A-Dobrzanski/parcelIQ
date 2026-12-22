@@ -3,7 +3,7 @@ import type { DealType } from "../../../packages/shared/src/index";
 import { type Page, searchProperties } from "./api";
 import styles from "./App.module.css";
 import { Filters } from "./Filters";
-import { MapView } from "./MapView";
+import { LazyMap } from "./LazyMap";
 import { Nav } from "./Nav";
 import { SaveButton } from "./SaveButton";
 import { Score } from "./Score";
@@ -59,7 +59,7 @@ export function App() {
       <div className={styles.layout}>
         <Filters key={query} params={params} onSearch={(next) => go(next)} />
         <div className={styles.results}>
-        <MapView filters={mapFilters.toString()} onAreaChange={(area) => {
+        <LazyMap filters={mapFilters.toString()} onAreaChange={(area) => {
           const next = withCursor("");
           if (area) next.set("area", area);
           else next.delete("area");
