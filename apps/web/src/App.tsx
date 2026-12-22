@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { type Page, searchProperties } from "./api";
 import styles from "./App.module.css";
 import { Filters } from "./Filters";
+import { MapView } from "./MapView";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const show = (value: number | null) => (value === null ? "—" : value.toLocaleString("en-US"));
@@ -42,6 +43,8 @@ export function App() {
     return next;
   };
   const { page, error } = result;
+  const mapFilters = new URLSearchParams(query);
+  for (const key of ["cursor", "sort", "order", "limit"]) mapFilters.delete(key);
   const onFirstPage = !params.has("cursor");
 
   return (
@@ -50,6 +53,8 @@ export function App() {
       <p className={styles.note}>Synthetic data for development. These are not real properties.</p>
       <div className={styles.layout}>
         <Filters key={query} params={params} onSearch={(next) => go(next)} />
+        <div className={styles.results}>
+        <MapView filters={mapFilters.toString()} />
         <section aria-label="Results" aria-busy={!page && !error}>
           {error ? (
             <div role="alert">
@@ -97,6 +102,7 @@ export function App() {
             </button>
           </nav>
         </section>
+        </div>
       </div>
     </main>
   );
