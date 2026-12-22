@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { best, parseIds, unitPrice } from "./compare";
+import { best, parseIds, unitPrice } from "./picks";
 
 test("reads property numbers from a link, dropping junk, repeats and extras", () => {
   expect(parseIds("3,abc,-1,2.5,3,7,8,9,10")).toEqual([3, 7, 8, 9]);

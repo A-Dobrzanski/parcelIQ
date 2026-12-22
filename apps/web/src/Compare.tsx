@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { DEAL_LABELS, DEAL_TYPES, STAGE_LABELS } from "../../../packages/shared/src/index";
 import { getReport, type Report } from "./api";
 import styles from "./App.module.css";
-import { best, MIN_PICKS, parseIds, savePicks, unitPrice } from "./compare";
+import { best, MIN_PICKS, parseIds, savePicks, unitPrice } from "./picks";
 import { unscored } from "./Report";
 import { Score } from "./Score";
 

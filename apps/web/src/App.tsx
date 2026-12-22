@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { DealType } from "../../../packages/shared/src/index";
 import { type Page, searchProperties } from "./api";
 import styles from "./App.module.css";
-import { loadPicks, MAX_PICKS, MIN_PICKS, savePicks } from "./compare";
+import { loadPicks, MAX_PICKS, MIN_PICKS, savePicks } from "./picks";
 import { Filters } from "./Filters";
 import { LazyMap } from "./LazyMap";
 import { Nav } from "./Nav";
