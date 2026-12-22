@@ -43,6 +43,11 @@ Saved entries live only in your database: `docker compose down -v` deletes them.
 Click an address to open a one-page summary, then Print to get a PDF. Your pipeline notes are left
 out unless you tick "Include my notes". Untick "Include scores" to leave the scores off.
 
+## Comparing
+
+Tick "Compare" on two to four search results, then "Compare selected". The best score in a row is
+highlighted, and so is the lowest price per unit when all are homes or all are land.
+
 ## Design decisions
 
 - Assessed value is stored apart from real market value; tax figures are estimates.

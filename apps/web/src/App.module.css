@@ -40,7 +40,9 @@
 .fields label { display: grid; gap: 0.15rem; }
 .history { padding-left: 1rem; font-size: 0.85rem; overflow-wrap: anywhere; }
 .history time { color: var(--muted); }
-.save { margin-top: 0.25rem; font-size: 0.85rem; }
+.save { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.25rem; font-size: 0.85rem; }
+.picks { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 0.5rem; }
+.picks a { color: var(--accent); font-weight: 700; }
 .save a { color: var(--accent); }
 .page .save button { padding: 0.1rem 0.5rem; }
 td a, .card h3 a { color: var(--accent); }

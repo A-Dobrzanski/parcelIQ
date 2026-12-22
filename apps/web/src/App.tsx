@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { DealType } from "../../../packages/shared/src/index";
 import { type Page, searchProperties } from "./api";
 import styles from "./App.module.css";
+import { loadPicks, MAX_PICKS, MIN_PICKS, savePicks } from "./compare";
 import { Filters } from "./Filters";
 import { LazyMap } from "./LazyMap";
 import { Nav } from "./Nav";
@@ -18,6 +19,15 @@ export function App() {
   const [result, setResult] = useState<{ page?: Page; error?: string }>({});
   const [attempt, setAttempt] = useState(0);
   const params = new URLSearchParams(query);
+  const [picks, setPicks] = useState(loadPicks);
+  const pick = (next: number[]) => { setPicks(next); savePicks(next); };
+
+  // The browser's Back button can restore this page with picks that were changed since.
+  useEffect(() => {
+    const onShow = () => setPicks(loadPicks());
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   useEffect(() => {
     const onPop = () => setLocation(readLocation());
@@ -66,6 +76,15 @@ export function App() {
           go(next);
         }} />
         <section aria-label="Results" aria-busy={!page && !error}>
+          {picks.length > 0 && (
+            <div className={styles.picks} role="group" aria-label="Comparison">
+              <span>{picks.length} of {MAX_PICKS} picked to compare</span>
+              {picks.length < MIN_PICKS
+                ? <span>Pick one more.</span>
+                : <a href={`/?view=compare&ids=${picks.join()}`}>Compare selected</a>}
+              <button className={styles.secondary} onClick={() => pick([])}>Clear</button>
+            </div>
+          )}
           {error ? (
             <div role="alert">
               <p>{error}</p>
@@ -90,7 +109,10 @@ export function App() {
                       {p.parts && <td><Score score={p.score!} parts={p.parts} land={p.property_type === "land"} /></td>}
                       <td><a href={`/?view=report&id=${p.id}`}>{p.address}</a><span>{p.city} {p.zip}</span>{p.has_lien && <span className={styles.lien}>Has lien</span>}
                         <div className={styles.save}><SaveButton id={p.id} address={p.address} stage={p.stage}
-                          deal={(params.get("deal") as DealType | null) ?? (p.property_type === "land" ? "land" : "flip")} /></div></td>
+                          deal={(params.get("deal") as DealType | null) ?? (p.property_type === "land" ? "land" : "flip")} />
+                          <label><input type="checkbox" aria-label={`Compare ${p.address}`} checked={picks.includes(p.id)}
+                            disabled={!picks.includes(p.id) && picks.length >= MAX_PICKS}
+                            onChange={(e) => pick(e.target.checked ? [...picks, p.id] : picks.filter((id) => id !== p.id))} /> Compare</label></div></td>
                       <td>{p.county}</td>
                       <td>{p.property_type.replaceAll("_", " ")}</td>
                       <td>{p.status.replaceAll("_", " ")}</td>
