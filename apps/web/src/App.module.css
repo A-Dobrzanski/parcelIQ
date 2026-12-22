@@ -59,6 +59,17 @@ td a, .card h3 a { color: var(--accent); }
 .scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0 1.5rem; }
 .scores ul { padding-left: 1.1rem; }
 @media (max-width: 40rem) { .facts { grid-template-columns: repeat(2, 1fr); } .report table { display: block; overflow-x: auto; } }
+.compare { max-width: 70rem; margin: 0 auto; }
+.compare h1 { margin: 0.75rem 0 0; }
+.compare table { table-layout: fixed; min-width: 42rem; white-space: normal; }
+.compare th, .compare td { vertical-align: top; overflow-wrap: anywhere; }
+.compare thead th span { display: block; color: var(--muted); font-weight: 400; font-size: 0.85em; }
+.compare thead a { color: var(--accent); }
+.page.compare thead button { display: block; margin-top: 0.3rem; padding: 0.1rem 0.5rem; font-weight: 400; font-size: 0.85rem; }
+.compare tbody th { font-weight: 400; color: var(--muted); border-bottom-color: var(--line); }
+.compare tbody th.group { color: var(--ink); font-weight: 700; padding-top: 1rem; }
+.compare .best { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 700; }
+.compare .breakdown ul { min-width: 0; font-weight: 400; }
 @media print {
   .toolbar { display: none; }
   .report { max-width: none; padding: 0; font-size: 12px; }
@@ -66,4 +77,10 @@ td a, .card h3 a { color: var(--accent); }
   .report h2 { margin-top: 0.6rem; break-after: avoid; }
   .report section, .report tr { break-inside: avoid; }
   .scores { grid-template-columns: 1fr 1fr; }
+  .compare { max-width: none; padding: 0; font-size: 12px; }
+  .compare table { min-width: 0; }
+  .page.compare th, .page.compare td { padding: 0.2rem 0.4rem; }
+  .compare tr { break-inside: avoid; }
+  .page.compare thead button, .screenOnly { display: none; }
+  .compare .best { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

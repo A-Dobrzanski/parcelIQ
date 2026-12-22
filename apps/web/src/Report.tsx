@@ -10,7 +10,7 @@ const words = (value: string) => value.replaceAll("_", " ");
 const day = (value: string) => new Date(value).toLocaleDateString("en-US", { timeZone: "UTC" });
 
 // Why a property has no score, so a blank section is not mistaken for a zero.
-function unscored({ property }: Data) {
+export function unscored({ property }: Data) {
   if (property.status !== "active") return "Only active listings are scored.";
   if (property.liens.length) return "Not scored because it has a lien.";
   if (property.property_type === "land" && property.zoning_code === "EFU") return "EFU land is not scored.";
