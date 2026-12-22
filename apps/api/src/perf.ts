@@ -43,5 +43,23 @@ for (const query of MAP_QUERIES) {
   failed ||= p95 > 500;
   console.log(`${p95.toFixed(1).padStart(7)} ms  map ${query}`);
 }
+// Read-only: summaries of ten spread-out properties, and whatever the pipeline holds.
+const scored = (await app.inject({ url: "/api/properties?deal=flip&sort=score&order=desc&limit=10" })).json().items;
+const PAGES: [string, string[], number][] = [
+  ["property summary", scored.map((p: { id: number }) => `/api/properties/${p.id}/report`), 500],
+  ["pipeline", ["/api/pipeline"], 200],
+];
+for (const [name, urls, limit] of PAGES) {
+  const times: number[] = [];
+  for (let i = 0; i < 20; i++) {
+    const start = performance.now();
+    const res = await app.inject({ url: urls[i % urls.length]! });
+    times.push(performance.now() - start);
+    if (res.statusCode !== 200) throw new Error(res.body);
+  }
+  const p95 = times.sort((a, b) => a - b)[Math.ceil(times.length * 0.95) - 1]!;
+  failed ||= p95 > limit;
+  console.log(`${p95.toFixed(1).padStart(7)} ms  ${name}`);
+}
 await app.close();
 if (failed) process.exitCode = 1;
