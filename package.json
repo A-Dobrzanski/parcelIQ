@@ -18,7 +18,8 @@
     "db:up": "docker compose up -d db",
     "db:migrate": "node --env-file=.env node_modules/node-pg-migrate/bin/node-pg-migrate.js up -m db/migrations",
     "data:generate": "tsx packages/data/src/cli.ts",
-    "data:import": "node --env-file=.env --import tsx packages/data/src/import-cli.ts"
+    "data:import": "node --env-file=.env --import tsx packages/data/src/import-cli.ts",
+    "perf:search": "node --env-file=.env --import tsx apps/api/src/perf.ts"
   },
   "devDependencies": {
     "node-pg-migrate": "^9.0.1",
