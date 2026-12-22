@@ -1,0 +1,149 @@
+import type { PropertyStatus, PropertyType } from "../../shared/src/index";
+
+export interface PropertyRow {
+  source: string; source_id: string; apn: string; address: string; city: string; zip: string;
+  county: string; property_type: PropertyType; status: PropertyStatus;
+  bedrooms: number | null; bathrooms: number | null; living_sqft: number | null;
+  lot_acres: number | null; year_built: number | null; zoning_code: string;
+  list_price: number | null; rmv_land: number; rmv_improvement: number; assessed_value: number;
+  tax_rate_per_1000: number; latitude: number; longitude: number; parcel_wkt: string | null;
+  attributes: Record<string, string | number>;
+}
+export interface SaleRow { source: string; source_id: string; sale_date: string; sale_price: number }
+
+// city, county, zip, latitude, longitude, value factor, has rural land
+const CITIES = [
+  ["Damascus", "Clackamas", "97089", 45.418, -122.459, 1.0, true],
+  ["Happy Valley", "Clackamas", "97086", 45.447, -122.530, 1.15, false],
+  ["Oregon City", "Clackamas", "97045", 45.357, -122.607, 0.95, true],
+  ["Boring", "Clackamas", "97009", 45.430, -122.375, 0.9, true],
+  ["Milwaukie", "Clackamas", "97222", 45.446, -122.639, 0.95, false],
+  ["Portland", "Multnomah", "97206", 45.483, -122.598, 1.1, false],
+  ["Gresham", "Multnomah", "97030", 45.507, -122.431, 0.85, true],
+  ["Troutdale", "Multnomah", "97060", 45.539, -122.387, 0.85, false],
+  ["Beaverton", "Washington", "97005", 45.487, -122.804, 1.1, false],
+  ["Hillsboro", "Washington", "97123", 45.522, -122.990, 1.0, true],
+  ["Tigard", "Washington", "97223", 45.431, -122.771, 1.1, false],
+] as const;
+const STREETS = ["Alderquill", "Fernwhistle", "Basaltine", "Camasfield", "Larkmoor", "Hazelbrook", "Tamsinwood", "Quillback"];
+const SUFFIXES = ["Rd", "Ln", "Ct", "Dr", "Way"];
+const URBAN = { "R-5": [0.08, 0.16], "R-7": [0.15, 0.22], "R-10": [0.22, 0.45] } as const;
+
+// mulberry32: small seeded PRNG so a seed always yields the same data.
+export function createRandom(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function* generate(count: number, seed = 1): Generator<{ property: PropertyRow; sales: SaleRow[] }> {
+  const random = createRandom(seed);
+  const between = (min: number, max: number) => min + random() * (max - min);
+  const int = (min: number, max: number) => Math.floor(between(min, max + 1));
+  const pick = <T>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
+  const thousands = (n: number) => Math.round(n / 1000) * 1000;
+
+  for (let i = 1; i <= count; i++) {
+    const [city, county, zip, lat, lng, factor, hasRural] = pick(CITIES);
+    const rural = hasRural && random() < 0.3;
+    const zoning_code = rural ? (random() < 0.75 ? "RRFF-5" : "EFU") : pick(["R-5", "R-7", "R-10"] as const);
+    const property_type: PropertyType = rural
+      ? pick(["single_family", "single_family", "manufactured", "land"] as const)
+      : pick(["single_family", "single_family", "single_family", "townhouse", "condo", "multifamily", "land"] as const);
+    const isLand = property_type === "land";
+
+    let lot_acres: number | null;
+    if (zoning_code === "EFU") lot_acres = between(40, 200);
+    else if (zoning_code === "RRFF-5") lot_acres = between(2, 15);
+    else if (property_type === "condo") lot_acres = null;
+    else if (property_type === "townhouse") lot_acres = between(0.04, 0.09);
+    else {
+      const [min, max] = URBAN[zoning_code as keyof typeof URBAN];
+      lot_acres = between(min, max);
+    }
+    if (lot_acres !== null) lot_acres = Math.round(lot_acres * 1000) / 1000;
+
+    const living_sqft = isLand ? null
+      : property_type === "condo" ? int(550, 1600)
+      : property_type === "multifamily" ? int(1800, 5200)
+      : int(900, 3800);
+    const bedrooms = living_sqft === null ? null : Math.max(1, Math.min(10, Math.round(living_sqft / 600 + between(-0.5, 1))));
+    const bathrooms = bedrooms === null ? null : Math.max(1, Math.round((bedrooms * 0.7) * 2) / 2);
+    const year_built = isLand ? null : int(1925, 2025);
+
+    const landValue = zoning_code === "EFU" ? (lot_acres ?? 0) * 14000
+      : zoning_code === "RRFF-5" ? 220000 + (lot_acres ?? 0) * 25000
+      : 90000 + (lot_acres ?? 0.03) * 650000;
+    const rmv_land = thousands(landValue * factor * between(0.85, 1.15));
+    const rmv_improvement = living_sqft === null ? 0 : thousands(
+      living_sqft * (property_type === "manufactured" ? 120 : 210) * factor
+        * (0.7 + ((year_built! - 1925) / 100) * 0.4) * between(0.85, 1.15));
+    const market = rmv_land + rmv_improvement;
+
+    const roll = random();
+    const status: PropertyStatus = roll < 0.12 ? "active" : roll < 0.2 ? "pending" : roll < 0.55 ? "sold" : "off_market";
+    const latitude = +(lat + between(-0.025, 0.025)).toFixed(6);
+    const longitude = +(lng + between(-0.035, 0.035)).toFixed(6);
+
+    let parcel_wkt: string | null = null;
+    if (lot_acres !== null) {
+      const side = Math.sqrt(lot_acres * 4046.8564224); // metres
+      const dy = side / 2 / 111320;
+      const dx = dy / Math.cos((latitude * Math.PI) / 180);
+      const [w, e, s, n] = [longitude - dx, longitude + dx, latitude - dy, latitude + dy].map((v) => v.toFixed(7));
+      parcel_wkt = `MULTIPOLYGON(((${w} ${s},${e} ${s},${e} ${n},${w} ${n},${w} ${s})))`;
+    }
+
+    const source_id = `P${String(i).padStart(7, "0")}`;
+    const property: PropertyRow = {
+      source: "synthetic", source_id, apn: `SYN-${county.slice(0, 2).toUpperCase()}-${source_id.slice(1)}`,
+      address: `${int(100, 29999)} ${rural ? "SE " : ""}${pick(STREETS)} ${pick(SUFFIXES)}`,
+      city, zip, county, property_type, status, bedrooms, bathrooms, living_sqft, lot_acres, year_built, zoning_code,
+      list_price: status === "off_market" ? null : thousands(market * between(0.92, 1.12)),
+      rmv_land, rmv_improvement,
+      assessed_value: thousands(market * between(0.55, 0.85)),
+      tax_rate_per_1000: +between(11, 22).toFixed(4),
+      latitude, longitude, parcel_wkt,
+      attributes: isLand ? { water: pick(["well", "public", "none"]) } : { garage_spaces: int(0, 3), heating: pick(["gas", "electric", "heat_pump"]) },
+    };
+
+    const years = new Set<number>(status === "sold" ? [2026] : []);
+    for (let n = int(0, 2); n > 0; n--) years.add(int(2000, 2025));
+    const sales = [...years].sort().map((year) => ({
+      source: property.source, source_id,
+      sale_date: `${year}-${String(int(1, 11)).padStart(2, "0")}-${String(int(1, 28)).padStart(2, "0")}`,
+      sale_price: thousands((market / 1.04 ** (2026 - year)) * between(0.92, 1.08)),
+    }));
+    yield { property, sales };
+  }
+}
+
+export interface BadRow { row: number; field: string; problem: "missing_id" | "negative_price" | "invalid_coordinate" | "duplicate_key"; source_id: string }
+
+// Adds badRows extra rows, spread through the file, so every good row still imports.
+// A duplicate goes before its original: the importer keeps the last and rejects the earlier one.
+export function* withBadRows(count: number, seed: number, badRows: number) {
+  const every = badRows > 0 ? Math.max(1, Math.floor(count / badRows)) : 0;
+  let index = 0, row = 0, added = 0;
+  for (const { property, sales } of generate(count, seed)) {
+    if (every && index++ % every === 0 && added < badRows) {
+      const kind = added % 4;
+      const bad: PropertyRow = { ...property, source_id: `BAD${String(added).padStart(5, "0")}` };
+      let field = "source_id";
+      let problem: BadRow["problem"] = "missing_id";
+      if (kind === 0) bad.source_id = "";
+      else if (kind === 1) { bad.list_price = -1; field = "list_price"; problem = "negative_price"; }
+      else if (kind === 2) { bad.latitude = 123.4; field = "latitude"; problem = "invalid_coordinate"; }
+      else { bad.source_id = property.source_id; problem = "duplicate_key"; }
+      added++;
+      const info: BadRow = { row: ++row, field, problem, source_id: bad.source_id };
+      yield { property: bad, sales: [] as SaleRow[], bad: info };
+    }
+    row++;
+    yield { property, sales, bad: undefined };
+  }
+}
