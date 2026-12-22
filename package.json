@@ -1,0 +1,22 @@
+{
+  "name": "parceliq",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev:api": "npm run dev -w @parceliq/api",
+    "dev:web": "npm run dev -w @parceliq/web",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "vitest run",
+    "build": "npm run build -w @parceliq/web",
+    "db:up": "docker compose up -d db",
+    "db:migrate": "node --env-file=.env node_modules/node-pg-migrate/bin/node-pg-migrate.js up -m db/migrations"
+  },
+  "devDependencies": {
+    "node-pg-migrate": "^9.0.1",
+    "pg": "^8.23.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

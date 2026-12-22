@@ -1,0 +1,8 @@
+{
+  "name": "@parceliq/api",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "tsx watch src/server.ts", "typecheck": "tsc -p ." },
+  "dependencies": { "fastify": "^5.12.10" },
+  "devDependencies": { "@types/node": "^22.20.8", "tsx": "^4.23.16" }
+}
