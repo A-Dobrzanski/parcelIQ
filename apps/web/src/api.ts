@@ -10,9 +10,11 @@ export interface Property {
 export interface Page { items: Property[]; next_cursor: string | null }
 
 export async function searchProperties(query: string, signal: AbortSignal): Promise<Page> {
-  const res = await fetch(`/api/properties?${query}`, { signal });
-  const body = await res.json().catch(() => null);
-  if (!res.ok || !body) throw new Error(body?.message ?? "The search service is not responding.");
+  const res = await fetch(`/api/properties?${query}`, { signal }).catch(() => null);
+  const body = await res?.json().catch(() => null);
+  // A 400 means the address bar holds something the search cannot use, usually an edited or old link.
+  if (res?.status === 400) throw new Error("This link has a search that cannot be read.");
+  if (!res?.ok || !body) throw new Error(body?.message ?? "The search service is not responding.");
   return body;
 }
 
@@ -28,8 +30,11 @@ async function send(method: string, url: string, body?: object) {
     method,
     headers: body ? { "content-type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? "The change was not saved.");
+  }).catch(() => null);
+  if (!res?.ok) {
+    const message = (await res?.json().catch(() => null))?.message;
+    throw new Error(message ?? (method === "GET" ? "The service is not responding." : "The change was not saved."));
+  }
   return res;
 }
 
@@ -52,4 +57,9 @@ export interface Report {
   };
   saved: SavedProperty | null;
 }
-export const getReport = async (id: number): Promise<Report> => (await send("GET", `/api/properties/${id}/report`)).json();
+export async function getReport(id: number): Promise<Report> {
+  const res = await fetch(`/api/properties/${id}/report`).catch(() => null);
+  if (res?.status === 400 || res?.status === 404) throw new Error("That property does not exist.");
+  if (!res?.ok) throw new Error("The service is not responding.");
+  return res.json();
+}

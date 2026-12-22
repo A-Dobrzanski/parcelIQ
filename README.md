@@ -24,6 +24,9 @@ npx playwright install chromium   # once
 npm run test:e2e
 ```
 
+GitHub runs the type check, build and tests on every push, against a fresh database.
+After pulling new migrations, run `npm run db:migrate`.
+
 ## Scoring
 
 Pick a deal type under "Rank for". Active listings without a lien are scored 0 to 100 on price

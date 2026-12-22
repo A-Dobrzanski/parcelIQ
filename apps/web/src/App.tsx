@@ -70,6 +70,7 @@ export function App() {
             <div role="alert">
               <p>{error}</p>
               <button onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+              {query && <> <button onClick={() => go(new URLSearchParams())}>Clear search</button></>}
             </div>
           ) : !page ? (
             <p role="status">Searching…</p>
