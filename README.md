@@ -38,7 +38,7 @@ Saved entries live only in your database: `docker compose down -v` deletes them.
 ## Property summary
 
 Click an address to open a one-page summary, then Print to get a PDF. Your pipeline notes are left
-out unless you tick "Include my notes".
+out unless you tick "Include my notes". Untick "Include scores" to leave the scores off.
 
 ## Design decisions
 

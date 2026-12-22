@@ -21,6 +21,7 @@ export function Report({ id }: { id: number }) {
   const [data, setData] = useState<Data>();
   const [error, setError] = useState("");
   const [notes, setNotes] = useState(false);
+  const [scores, setScores] = useState(true);
 
   useEffect(() => {
     getReport(id).then((report) => {
@@ -65,6 +66,7 @@ export function Report({ id }: { id: number }) {
       <div className={styles.toolbar}>
         <a href="/">Back to search</a>
         {saved && <a href="/?view=pipeline">Pipeline</a>}
+        <label><input type="checkbox" checked={scores} onChange={(e) => setScores(e.target.checked)} /> Include scores</label>
         {saved && <label><input type="checkbox" checked={notes} onChange={(e) => setNotes(e.target.checked)} /> Include my notes</label>}
         <button onClick={() => window.print()}>Print</button>
       </div>
@@ -76,16 +78,20 @@ export function Report({ id }: { id: number }) {
       <h2>Values and tax</h2>
       {list(values)}
 
-      <h2>Score</h2>
-      {p.scores.length === 0 ? <p>{unscored(data)}</p> : (
-        <div className={styles.scores}>
-          {p.scores.map((s) => (
-            <section key={s.deal_type} aria-label={DEAL_LABELS[s.deal_type]}>
-              <h3>{DEAL_LABELS[s.deal_type]}: {s.score} of 100</h3>
-              <ScoreReasons parts={s.parts} land={land} />
-            </section>
-          ))}
-        </div>
+      {scores && (
+        <>
+          <h2>Score</h2>
+          {p.scores.length === 0 ? <p>{unscored(data)}</p> : (
+            <div className={styles.scores}>
+              {p.scores.map((s) => (
+                <section key={s.deal_type} aria-label={DEAL_LABELS[s.deal_type]}>
+                  <h3>{DEAL_LABELS[s.deal_type]}: {s.score} of 100</h3>
+                  <ScoreReasons parts={s.parts} land={land} />
+                </section>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       <h2>Nearby sales</h2>

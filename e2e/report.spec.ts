@@ -6,7 +6,7 @@ test.afterEach(async ({ request }) => {
   if (created) await request.delete(`/api/pipeline/${created}`);
 });
 
-test("opens a printable summary that leaves notes out unless asked", async ({ page, request }) => {
+test("opens a printable summary that lets you choose what goes on it", async ({ page, request }) => {
   await page.goto("/?deal=flip&sort=score&order=desc");
   await page.locator("tbody td a[href*='view=report']").first().click();
   await expect(page.getByRole("heading", { name: "Nearby sales" })).toBeVisible();
@@ -23,6 +23,10 @@ test("opens a printable summary that leaves notes out unless asked", async ({ pa
   await expect(page.getByRole("region", { name: "My notes" })).toHaveCount(0);
   await page.getByLabel("Include my notes").check();
   await expect(page.getByRole("region", { name: "My notes" })).toBeVisible();
+
+  await page.getByLabel("Include scores").uncheck();
+  await expect(page.getByRole("heading", { name: "Score" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Nearby sales" })).toBeVisible();
 
   await page.emulateMedia({ media: "print" });
   await expect(page.getByRole("button", { name: "Print" })).toBeHidden();
