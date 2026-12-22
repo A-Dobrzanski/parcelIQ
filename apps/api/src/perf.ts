@@ -7,6 +7,11 @@ const QUERIES = [
   "min_bedrooms=4&min_bathrooms=3&max_price=500000&sort=year_built",
   "county=Multnomah&min_price=5000000",
 ];
+const MAP_QUERIES = [
+  "bbox=-123.1,45.2,-122.3,45.8&zoom=9",
+  "bbox=-122.75,45.25,-122.65,45.3&zoom=14",
+  "bbox=-122.745,45.252,-122.73,45.26&zoom=16",
+];
 const app = buildApp();
 let failed = false;
 for (const query of QUERIES) {
@@ -23,6 +28,18 @@ for (const query of QUERIES) {
   const p95 = times.sort((a, b) => a - b)[Math.ceil(times.length * 0.95) - 1]!;
   failed ||= p95 > 200;
   console.log(`${p95.toFixed(1).padStart(7)} ms  ${query || "(no filters)"}`);
+}
+for (const query of MAP_QUERIES) {
+  const times: number[] = [];
+  for (let i = 0; i < 20; i++) {
+    const start = performance.now();
+    const res = await app.inject({ url: `/api/map?${query}` });
+    times.push(performance.now() - start);
+    if (res.statusCode !== 200) throw new Error(res.body);
+  }
+  const p95 = times.sort((a, b) => a - b)[Math.ceil(times.length * 0.95) - 1]!;
+  failed ||= p95 > 500;
+  console.log(`${p95.toFixed(1).padStart(7)} ms  map ${query}`);
 }
 await app.close();
 if (failed) process.exitCode = 1;

@@ -52,19 +52,26 @@ function readCursor(search: Search) {
   throw new BadRequest("cursor is invalid for this search");
 }
 
+export type Filters = Partial<Pick<Search, (typeof EQUALS)[number] | `${"min" | "max"}_${keyof typeof RANGES}`>>;
+
 // Column names come only from the constants above; every user value is a parameter.
-export async function searchProperties(db: pg.Pool, search: Search) {
+export function buildWhere(filters: Filters) {
   const where: string[] = [];
   const values: unknown[] = [];
   const param = (value: unknown) => `$${values.push(value)}`;
 
-  for (const key of EQUALS) if (search[key] !== undefined) where.push(`${key} = ${param(search[key])}`);
+  for (const key of EQUALS) if (filters[key] !== undefined) where.push(`${key} = ${param(filters[key])}`);
   for (const [key, column] of Object.entries(RANGES)) {
-    const min = search[`min_${key as keyof typeof RANGES}`];
-    const max = search[`max_${key as keyof typeof RANGES}`];
+    const min = filters[`min_${key as keyof typeof RANGES}`];
+    const max = filters[`max_${key as keyof typeof RANGES}`];
     if (min !== undefined) where.push(`${column} >= ${param(min)}::numeric`);
     if (max !== undefined) where.push(`${column} <= ${param(max)}::numeric`);
   }
+  return { where, values, param };
+}
+
+export async function searchProperties(db: pg.Pool, search: Search) {
+  const { where, values, param } = buildWhere(search);
 
   const column = SORTS[search.sort];
   const direction = search.order === "asc" ? "ASC" : "DESC";
