@@ -11,23 +11,69 @@ export interface PropertyRow {
 }
 export interface SaleRow { source: string; source_id: string; sale_date: string; sale_price: number }
 
-// city, county, zip, latitude, longitude, value factor, has rural land
+// city, county, zip, map column, map row, value factor, has rural land
 const CITIES = [
-  ["Damascus", "Clackamas", "97089", 45.418, -122.459, 1.0, true],
-  ["Happy Valley", "Clackamas", "97086", 45.447, -122.530, 1.15, false],
-  ["Oregon City", "Clackamas", "97045", 45.357, -122.607, 0.95, true],
-  ["Boring", "Clackamas", "97009", 45.430, -122.375, 0.9, true],
-  ["Milwaukie", "Clackamas", "97222", 45.446, -122.639, 0.95, false],
-  ["Portland", "Multnomah", "97206", 45.483, -122.598, 1.1, false],
-  ["Gresham", "Multnomah", "97030", 45.507, -122.431, 0.85, true],
-  ["Troutdale", "Multnomah", "97060", 45.539, -122.387, 0.85, false],
-  ["Beaverton", "Washington", "97005", 45.487, -122.804, 1.1, false],
-  ["Hillsboro", "Washington", "97123", 45.522, -122.990, 1.0, true],
-  ["Tigard", "Washington", "97223", 45.431, -122.771, 1.1, false],
+  ["Damascus", "Clackamas", "97089", 2, 0, 1.0, true],
+  ["Happy Valley", "Clackamas", "97086", 2, 1, 1.15, false],
+  ["Oregon City", "Clackamas", "97045", 1, 0, 0.95, true],
+  ["Boring", "Clackamas", "97009", 3, 0, 0.9, true],
+  ["Milwaukie", "Clackamas", "97222", 1, 1, 0.95, false],
+  ["Portland", "Multnomah", "97206", 1, 2, 1.1, false],
+  ["Gresham", "Multnomah", "97030", 3, 1, 0.85, true],
+  ["Troutdale", "Multnomah", "97060", 3, 2, 0.85, false],
+  ["Beaverton", "Washington", "97005", 0, 1, 1.1, false],
+  ["Hillsboro", "Washington", "97123", 0, 2, 1.0, true],
+  ["Tigard", "Washington", "97223", 0, 0, 1.1, false],
 ] as const;
 const STREETS = ["Alderquill", "Fernwhistle", "Basaltine", "Camasfield", "Larkmoor", "Hazelbrook", "Tamsinwood", "Quillback"];
 const SUFFIXES = ["Rd", "Ln", "Ct", "Dr", "Way"];
 const URBAN = { "R-5": [0.08, 0.16], "R-7": [0.15, 0.22], "R-10": [0.22, 0.45] } as const;
+
+// Synthetic geography, in metres from the south-west corner. Each city gets a tile with
+// one column per lot size. Lots fill a row left to right, and rows sit back to back
+// between streets, so parcels never overlap.
+const ORIGIN = { lat: 45.25, lng: -123.05 };
+const METRES_PER_LAT = 111_132;
+const METRES_PER_LNG = 111_320 * Math.cos((45.5 * Math.PI) / 180);
+const TILE_WIDTH = 14_000;
+const STREET = 18;
+const ZONES = {
+  urban: { x: 0, width: 2_000, depth: 35 },
+  rural: { x: 2_200, width: 6_000, depth: 200 },
+  farm: { x: 8_400, width: 5_000, depth: 700 },
+} as const;
+const SQ_METRES_PER_ACRE = 4046.8564224;
+
+// The right edge of one lot is the left edge of the next. It may lean, but the
+// lot's area stays width x depth.
+function createLayout(count: number, random: () => number) {
+  const tileHeight = Math.max(4_000, count * 0.2);
+  const cursors = new Map<string, { row: number; bottom: number; top: number }>();
+  return (col: number, mapRow: number, zone: keyof typeof ZONES, acres: number) => {
+    const { x, width, depth } = ZONES[zone];
+    const lotWidth = (acres * SQ_METRES_PER_ACRE) / depth;
+    const key = `${col},${mapRow},${zone}`;
+    let c = cursors.get(key) ?? { row: 0, bottom: 0, top: 0 };
+    if (Math.max(c.bottom, c.top) + lotWidth * 1.25 > width) c = { row: c.row + 1, bottom: 0, top: 0 };
+
+    const wanted = (c.top - c.bottom) / 4 + (random() - 0.5) * lotWidth * 0.2;
+    const lean = Math.max(-0.2 * lotWidth, Math.min(0.2 * lotWidth, wanted));
+    const next = { row: c.row, bottom: c.bottom + lotWidth + lean, top: c.top + lotWidth - lean };
+    cursors.set(key, next);
+
+    const west = col * TILE_WIDTH + x;
+    const south = mapRow * tileHeight + Math.floor(c.row / 2) * (2 * depth + STREET) + (c.row % 2) * depth;
+    const point = (dx: number, dy: number) =>
+      [ORIGIN.lng + (west + dx) / METRES_PER_LNG, ORIGIN.lat + (south + dy) / METRES_PER_LAT] as const;
+    const corners = [point(c.bottom, 0), point(next.bottom, 0), point(next.top, depth), point(c.top, depth)];
+    const ring = [...corners, corners[0]!].map(([lng, lat]) => `${lng.toFixed(7)} ${lat.toFixed(7)}`);
+    return {
+      longitude: +(corners.reduce((sum, p) => sum + p[0], 0) / 4).toFixed(6),
+      latitude: +(corners.reduce((sum, p) => sum + p[1], 0) / 4).toFixed(6),
+      wkt: `MULTIPOLYGON(((${ring.join()})))`,
+    };
+  };
+}
 
 // mulberry32: small seeded PRNG so a seed always yields the same data.
 export function createRandom(seed: number) {
@@ -46,11 +92,12 @@ export function* generate(count: number, seed = 1): Generator<{ property: Proper
   const int = (min: number, max: number) => Math.floor(between(min, max + 1));
   const pick = <T>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
   const thousands = (n: number) => Math.round(n / 1000) * 1000;
+  const place = createLayout(count, random);
 
   for (let i = 1; i <= count; i++) {
-    const [city, county, zip, lat, lng, factor, hasRural] = pick(CITIES);
+    const [city, county, zip, col, mapRow, factor, hasRural] = pick(CITIES);
     const rural = hasRural && random() < 0.3;
-    const zoning_code = rural ? (random() < 0.75 ? "RRFF-5" : "EFU") : pick(["R-5", "R-7", "R-10"] as const);
+    const zoning_code = rural ? (random() < 0.95 ? "RRFF-5" : "EFU") : pick(["R-5", "R-7", "R-10"] as const);
     const property_type: PropertyType = rural
       ? pick(["single_family", "single_family", "manufactured", "land"] as const)
       : pick(["single_family", "single_family", "single_family", "townhouse", "condo", "multifamily", "land"] as const);
@@ -86,17 +133,10 @@ export function* generate(count: number, seed = 1): Generator<{ property: Proper
 
     const roll = random();
     const status: PropertyStatus = roll < 0.12 ? "active" : roll < 0.2 ? "pending" : roll < 0.55 ? "sold" : "off_market";
-    const latitude = +(lat + between(-0.025, 0.025)).toFixed(6);
-    const longitude = +(lng + between(-0.035, 0.035)).toFixed(6);
-
-    let parcel_wkt: string | null = null;
-    if (lot_acres !== null) {
-      const side = Math.sqrt(lot_acres * 4046.8564224); // metres
-      const dy = side / 2 / 111320;
-      const dx = dy / Math.cos((latitude * Math.PI) / 180);
-      const [w, e, s, n] = [longitude - dx, longitude + dx, latitude - dy, latitude + dy].map((v) => v.toFixed(7));
-      parcel_wkt = `MULTIPOLYGON(((${w} ${s},${e} ${s},${e} ${n},${w} ${n},${w} ${s})))`;
-    }
+    const zone = zoning_code === "EFU" ? "farm" : zoning_code === "RRFF-5" ? "rural" : "urban";
+    // Condos take a slot on the map for their point but have no parcel of their own.
+    const { latitude, longitude, wkt } = place(col, mapRow, zone, lot_acres ?? 0.05);
+    const parcel_wkt = lot_acres === null ? null : wkt;
 
     const source_id = `P${String(i).padStart(7, "0")}`;
     const property: PropertyRow = {

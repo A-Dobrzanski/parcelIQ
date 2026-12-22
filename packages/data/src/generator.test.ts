@@ -25,3 +25,21 @@ test("bad rows are extra, and reported by row number", () => {
   const dup = bad.find((b) => b.problem === "duplicate_key")!;
   expect(rows[dup.row]?.property.source_id).toBe(dup.source_id);
 });
+
+test("parcels do not overlap", () => {
+  const boxes = [...generate(3000)].flatMap(({ property }) => {
+    if (!property.parcel_wkt) return [];
+    const points = property.parcel_wkt.slice(15, -3).split(",").map((p) => p.split(" ").map(Number));
+    const [a, b, c, d] = points as [number[], number[], number[], number[]];
+    // Lots in one row share slanted edges, so compare them by where each edge sits.
+    return [{ south: a[1]!, north: d[1]!, left: [a[0]!, d[0]!], right: [b[0]!, c[0]!] }];
+  });
+  boxes.sort((p, q) => p.south - q.south || p.left[0]! - q.left[0]!);
+  for (let i = 1; i < boxes.length; i++) {
+    const before = boxes[i - 1]!, next = boxes[i]!;
+    if (next.south === before.south && next.left[0]! < before.left[0]! + 0.1) {
+      expect(next.left[0]!).toBeGreaterThanOrEqual(before.right[0]!);
+      expect(next.left[1]!).toBeGreaterThanOrEqual(before.right[1]!);
+    }
+  }
+});
