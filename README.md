@@ -24,6 +24,12 @@ npx playwright install chromium   # once
 npm run test:e2e
 ```
 
+## Scoring
+
+Pick a deal type under "Rank for". Active listings without a lien are scored 0 to 100 on price
+against nearby sales, age and lot size. Scores are rebuilt by `npm run data:import`. They rank what
+to look at first; the data has no condition, repair costs or rents.
+
 ## Design decisions
 
 - Assessed value is stored apart from real market value; tax figures are estimates.

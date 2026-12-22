@@ -5,3 +5,21 @@ export type PropertyType = (typeof PROPERTY_TYPES)[number];
 
 export const PROPERTY_STATUSES = ["active", "pending", "sold", "off_market"] as const;
 export type PropertyStatus = (typeof PROPERTY_STATUSES)[number];
+
+export const LIEN_TYPES = ["tax", "judgment", "construction", "hoa", "city"] as const;
+
+export const DEAL_TYPES = ["flip", "hold", "land"] as const;
+export type DealType = (typeof DEAL_TYPES)[number];
+
+// How many of the 100 points each factor is worth.
+export const WEIGHTS: Record<DealType, { price: number; age: number; lot: number }> = {
+  flip: { price: 60, age: 25, lot: 15 },
+  hold: { price: 50, age: 35, lot: 15 },
+  land: { price: 55, age: 0, lot: 45 },
+};
+
+export interface ScoreParts {
+  price: { points: number; max: number; unit_price: number; median: number; comps: number; months: 12 | 24 };
+  age?: { points: number; max: number; year_built: number };
+  lot?: { points: number; max: number; ratio: number };
+}

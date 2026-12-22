@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { z } from "zod";
-import { PROPERTY_STATUSES, PROPERTY_TYPES } from "../../../packages/shared/src/index";
+import { DEAL_TYPES, PROPERTY_STATUSES, PROPERTY_TYPES } from "../../../packages/shared/src/index";
 
 const num = z.coerce.number().min(0).max(2_147_483_647);
 const whole = num.int();
@@ -30,7 +30,9 @@ export const searchSchema = z.strictObject({
   min_sqft: whole.optional(), max_sqft: whole.optional(),
   min_acres: num.optional(), max_acres: num.optional(),
   area: area.optional(),
-  sort: z.enum(["id", "price", "acres", "year_built"]).default("id"),
+  // Ranking for a deal type keeps only the properties that have a score for it.
+  deal: z.enum(DEAL_TYPES).optional(),
+  sort: z.enum(["id", "price", "acres", "year_built", "score"]).default("id"),
   order: z.enum(["asc", "desc"]).default("asc"),
   limit: whole.min(1).max(100).default(25),
   cursor: z.string().max(500).optional(),
@@ -45,10 +47,11 @@ const cursorSchema = z.strictObject({
 
 const EQUALS = ["county", "city", "zoning_code", "property_type", "status"] as const;
 const RANGES = { price: "list_price", bedrooms: "bedrooms", bathrooms: "bathrooms", sqft: "living_sqft", acres: "lot_acres" } as const;
-const SORTS = { id: "id", price: "list_price", acres: "lot_acres", year_built: "year_built" } as const;
+const SORTS = { id: "id", price: "list_price", acres: "lot_acres", year_built: "year_built", score: "score" } as const;
 
 const FIELDS = `id::int, apn, address, city, zip, county, property_type, status, zoning_code,
   bedrooms, bathrooms::float8, living_sqft, lot_acres::float8, year_built, list_price`;
+const HAS_LIEN = "EXISTS (SELECT 1 FROM liens l WHERE l.property_id = p.id) AS has_lien";
 
 export class BadRequest extends Error {
   statusCode = 400;
@@ -65,7 +68,7 @@ function readCursor(search: Search) {
   throw new BadRequest("cursor is invalid for this search");
 }
 
-export type Filters = Partial<Pick<Search, "area" | (typeof EQUALS)[number] | `${"min" | "max"}_${keyof typeof RANGES}`>>;
+export type Filters = Partial<Pick<Search, "area" | "deal" | (typeof EQUALS)[number] | `${"min" | "max"}_${keyof typeof RANGES}`>>;
 
 // Column names come only from the constants above; every user value is a parameter.
 export function buildWhere(filters: Filters) {
@@ -85,10 +88,15 @@ export function buildWhere(filters: Filters) {
     // ST_MakeValid copes with outlines that cross themselves.
     where.push(`ST_Intersects(location, ST_MakeValid(ST_GeomFromText(${param(`POLYGON((${ring}))`)}, 4326)))`);
   }
+  if (filters.deal) {
+    // Queries that use this name the properties table "p".
+    where.push(`EXISTS (SELECT 1 FROM property_scores d WHERE d.property_id = p.id AND d.deal_type = ${param(filters.deal)})`);
+  }
   return { where, values, param };
 }
 
 export async function searchProperties(db: pg.Pool, search: Search) {
+  if (search.sort === "score" && !search.deal) throw new BadRequest("sort=score needs a deal type");
   const { where, values, param } = buildWhere(search);
 
   const column = SORTS[search.sort];
@@ -105,9 +113,13 @@ export async function searchProperties(db: pg.Pool, search: Search) {
   }
 
   const orderBy = column === "id" ? `id ${direction}` : `${column} ${direction} NULLS LAST, id ${direction}`;
+  const ranked = search.deal
+    ? `JOIN property_scores sc ON sc.property_id = p.id AND sc.deal_type = ${param(search.deal)}`
+    : "";
   const { rows } = await db.query(
-    `SELECT ${FIELDS} FROM properties p ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-     ORDER BY ${orderBy.replace(/\b(id|list_price|lot_acres|year_built)\b/g, "p.$1")} LIMIT ${param(search.limit + 1)}`,
+    `SELECT ${FIELDS}, ${HAS_LIEN}${ranked ? ", sc.score, sc.parts" : ""} FROM properties p ${ranked}
+     ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+     ORDER BY ${orderBy.replace(/\b(id|list_price|lot_acres|year_built|score)\b/g, (name) => `${name === "score" ? "sc" : "p"}.${name}`)} LIMIT ${param(search.limit + 1)}`,
     values,
   );
 
@@ -124,7 +136,7 @@ export async function getProperty(db: pg.Pool, id: number) {
     `SELECT ${FIELDS}, source, source_id, rmv_land, rmv_improvement, assessed_value,
        tax_rate_per_1000::float8, round(assessed_value * tax_rate_per_1000 / 1000, 2)::float8 AS estimated_annual_tax,
        ST_Y(location) AS latitude, ST_X(location) AS longitude, attributes
-     FROM properties WHERE id = $1`,
+     FROM properties p WHERE id = $1`,
     [id],
   );
   if (!rows[0]) return undefined;
@@ -132,5 +144,10 @@ export async function getProperty(db: pg.Pool, id: number) {
     "SELECT to_char(sale_date, 'YYYY-MM-DD') AS sale_date, sale_price FROM sales WHERE property_id = $1 ORDER BY sale_date DESC",
     [id],
   );
-  return { ...rows[0], sales: sales.rows };
+  const liens = await db.query(
+    "SELECT lien_type, amount, to_char(recorded_date, 'YYYY-MM-DD') AS recorded_date FROM liens WHERE property_id = $1 ORDER BY recorded_date DESC",
+    [id],
+  );
+  const scores = await db.query("SELECT deal_type, score, parts FROM property_scores WHERE property_id = $1 ORDER BY deal_type", [id]);
+  return { ...rows[0], sales: sales.rows, liens: liens.rows, scores: scores.rows };
 }

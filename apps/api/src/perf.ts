@@ -1,6 +1,7 @@
 import { buildApp } from "./app";
 
 const QUERIES = [
+  "deal=flip&sort=score&order=desc", "deal=hold&county=Clackamas&sort=score&order=desc",
   "", "sort=price", "sort=price&order=desc", "sort=acres&order=desc", "sort=year_built&order=desc",
   "county=Clackamas&property_type=single_family&status=active&sort=price",
   "city=Damascus&min_acres=5&sort=acres&order=desc", "zoning_code=EFU&max_price=900000",

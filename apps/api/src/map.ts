@@ -33,7 +33,7 @@ async function clusters(db: pg.Pool, { bbox: box, zoom, ...filters }: MapQuery) 
   const cell = param(360 / 2 ** Math.floor(zoom) / 6);
   const { rows } = await db.query(
     `SELECT count(*)::int AS count, avg(ST_X(location)) AS lng, avg(ST_Y(location)) AS lat
-     FROM properties WHERE ${where.join(" AND ")}
+     FROM properties p WHERE ${where.join(" AND ")}
      GROUP BY floor(ST_X(location) / ${cell}::float8), floor(ST_Y(location) / ${cell}::float8)`,
     values,
   );
@@ -54,7 +54,7 @@ export async function getMapData(db: pg.Pool, query: MapQuery) {
   const { rows } = await db.query(
     `SELECT id::int, address, city, status, zoning_code, list_price, lot_acres::float8,
        ST_AsGeoJSON(coalesce(parcel, location), 7)::json AS geometry
-     FROM properties WHERE ${where.join(" AND ")} LIMIT ${MAX_PARCELS + 1}`,
+     FROM properties p WHERE ${where.join(" AND ")} LIMIT ${MAX_PARCELS + 1}`,
     values,
   );
   if (rows.length > MAX_PARCELS) return clusters(db, query);
@@ -70,7 +70,7 @@ export async function getExtent(db: pg.Pool, filters: Filters) {
   const { where, values } = buildWhere(filters);
   const { rows } = await db.query(
     `SELECT ST_XMin(e) AS west, ST_YMin(e) AS south, ST_XMax(e) AS east, ST_YMax(e) AS north
-     FROM (SELECT ST_Extent(location) AS e FROM properties ${where.length ? `WHERE ${where.join(" AND ")}` : ""}) t`,
+     FROM (SELECT ST_Extent(location) AS e FROM properties p ${where.length ? `WHERE ${where.join(" AND ")}` : ""}) t`,
     values,
   );
   const { west, south, east, north } = rows[0];

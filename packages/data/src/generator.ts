@@ -1,4 +1,4 @@
-import type { PropertyStatus, PropertyType } from "../../shared/src/index";
+import { LIEN_TYPES, type PropertyStatus, type PropertyType } from "../../shared/src/index";
 
 export interface PropertyRow {
   source: string; source_id: string; apn: string; address: string; city: string; zip: string;
@@ -10,6 +10,7 @@ export interface PropertyRow {
   attributes: Record<string, string | number>;
 }
 export interface SaleRow { source: string; source_id: string; sale_date: string; sale_price: number }
+export interface LienRow { source: string; source_id: string; lien_type: string; amount: number; recorded_date: string }
 
 // city, county, zip, map column, map row, value factor, has rural land
 const CITIES = [
@@ -28,6 +29,7 @@ const CITIES = [
 const STREETS = ["Alderquill", "Fernwhistle", "Basaltine", "Camasfield", "Larkmoor", "Hazelbrook", "Tamsinwood", "Quillback"];
 const SUFFIXES = ["Rd", "Ln", "Ct", "Dr", "Way"];
 const URBAN = { "R-5": [0.08, 0.16], "R-7": [0.15, 0.22], "R-10": [0.22, 0.45] } as const;
+const URBAN_MINIMUM = { "R-5": 0.115, "R-7": 0.161, "R-10": 0.23 } as const;
 
 // Synthetic geography, in metres from the south-west corner. Each city gets a tile with
 // one column per lot size. Lots fill a row left to right, and rows sit back to back
@@ -86,8 +88,10 @@ export function createRandom(seed: number) {
   };
 }
 
-export function* generate(count: number, seed = 1): Generator<{ property: PropertyRow; sales: SaleRow[] }> {
+export function* generate(count: number, seed = 1): Generator<{ property: PropertyRow; sales: SaleRow[]; liens: LienRow[] }> {
   const random = createRandom(seed);
+  // A second stream, so adding liens and large lots leaves the other values alone.
+  const extra = createRandom(seed ^ 0x5eed);
   const between = (min: number, max: number) => min + random() * (max - min);
   const int = (min: number, max: number) => Math.floor(between(min, max + 1));
   const pick = <T>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
@@ -111,6 +115,10 @@ export function* generate(count: number, seed = 1): Generator<{ property: Proper
     else {
       const [min, max] = URBAN[zoning_code as keyof typeof URBAN];
       lot_acres = between(min, max);
+    }
+    // A few city lots are two to three and a half times the minimum.
+    if (!rural && (property_type === "single_family" || isLand) && extra() < 0.03) {
+      lot_acres = URBAN_MINIMUM[zoning_code as keyof typeof URBAN_MINIMUM] * (2 + extra() * 1.5);
     }
     if (lot_acres !== null) lot_acres = Math.round(lot_acres * 1000) / 1000;
 
@@ -158,7 +166,16 @@ export function* generate(count: number, seed = 1): Generator<{ property: Proper
       sale_date: `${year}-${String(int(1, 11)).padStart(2, "0")}-${String(int(1, 28)).padStart(2, "0")}`,
       sale_price: thousands((market / 1.04 ** (2026 - year)) * between(0.92, 1.08)),
     }));
-    yield { property, sales };
+    const liens: LienRow[] = [];
+    if (extra() < 0.05) {
+      liens.push({
+        source: property.source, source_id,
+        lien_type: LIEN_TYPES[Math.floor(extra() * LIEN_TYPES.length)]!,
+        amount: 500 + Math.floor(extra() * 395) * 100,
+        recorded_date: `${2019 + Math.floor(extra() * 8)}-${String(1 + Math.floor(extra() * 11)).padStart(2, "0")}-${String(1 + Math.floor(extra() * 28)).padStart(2, "0")}`,
+      });
+    }
+    yield { property, sales, liens };
   }
 }
 
@@ -169,7 +186,7 @@ export interface BadRow { row: number; field: string; problem: "missing_id" | "n
 export function* withBadRows(count: number, seed: number, badRows: number) {
   const every = badRows > 0 ? Math.max(1, Math.floor(count / badRows)) : 0;
   let index = 0, row = 0, added = 0;
-  for (const { property, sales } of generate(count, seed)) {
+  for (const { property, sales, liens } of generate(count, seed)) {
     if (every && index++ % every === 0 && added < badRows) {
       const kind = added % 4;
       const bad: PropertyRow = { ...property, source_id: `BAD${String(added).padStart(5, "0")}` };
@@ -181,9 +198,9 @@ export function* withBadRows(count: number, seed: number, badRows: number) {
       else { bad.source_id = property.source_id; problem = "duplicate_key"; }
       added++;
       const info: BadRow = { row: ++row, field, problem, source_id: bad.source_id };
-      yield { property: bad, sales: [] as SaleRow[], bad: info };
+      yield { property: bad, sales: [] as SaleRow[], liens: [] as LienRow[], bad: info };
     }
     row++;
-    yield { property, sales, bad: undefined };
+    yield { property, sales, liens, bad: undefined };
   }
 }

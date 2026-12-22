@@ -43,3 +43,11 @@ test("parcels do not overlap", () => {
     }
   }
 });
+
+test("about one property in twenty has a lien, and some city lots are oversized", () => {
+  const rows = [...generate(5000)];
+  const share = rows.filter((r) => r.liens.length).length / rows.length;
+  expect(share).toBeGreaterThan(0.04);
+  expect(share).toBeLessThan(0.06);
+  expect(rows.some((r) => r.property.zoning_code === "R-7" && r.property.lot_acres! >= 2 * 0.161)).toBe(true);
+});

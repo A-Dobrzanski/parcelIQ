@@ -10,6 +10,7 @@ const SELECTS = [
   ["zoning_code", "Zoning", ["R-5", "R-7", "R-10", "RRFF-5", "EFU"]],
 ] as const;
 const RANGES = [["price", "Price ($)"], ["bedrooms", "Bedrooms"], ["bathrooms", "Bathrooms"], ["sqft", "Living area (sq ft)"], ["acres", "Acreage"]] as const;
+const DEALS = [["flip", "Fix-and-flip"], ["hold", "Fix-and-hold"], ["land", "Buildable land"]] as const;
 const SORTS = [
   ["", "Default order"], ["price:asc", "Price, low to high"], ["price:desc", "Price, high to low"],
   ["acres:desc", "Acreage, large to small"], ["year_built:desc", "Year built, newest first"],
@@ -28,13 +29,24 @@ export function Filters({ params, onSearch }: { params: URLSearchParams; onSearc
         next.set("order", order!);
       } else next.set(key, value);
     }
+    // Ranking lists the best score first unless another order is chosen.
+    if (next.has("deal") && !next.has("sort")) {
+      next.set("sort", "score");
+      next.set("order", "desc");
+    }
     onSearch(next);
   };
-  const ordering = params.get("sort") ? `${params.get("sort")}:${params.get("order") ?? "asc"}` : "";
+  const ordering = params.get("sort") && params.get("sort") !== "score" ? `${params.get("sort")}:${params.get("order") ?? "asc"}` : "";
 
   return (
     <form className={styles.filters} onSubmit={submit} aria-label="Filters">
       {params.has("area") && <input type="hidden" name="area" value={params.get("area")!} />}
+      <label>Rank for
+        <select name="deal" defaultValue={params.get("deal") ?? ""}>
+          <option value="">No ranking</option>
+          {DEALS.map(([value, title]) => <option key={value} value={value}>{title}</option>)}
+        </select>
+      </label>
       <label>City<input name="city" defaultValue={params.get("city") ?? ""} /></label>
       {SELECTS.map(([name, title, options]) => (
         <label key={name}>{title}

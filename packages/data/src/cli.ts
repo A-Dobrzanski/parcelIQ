@@ -36,10 +36,12 @@ const open = (name: string) => createWriteStream(join(values.out, name));
 const files = {
   csv: open("properties.csv"), json: open("properties.ndjson"),
   salesCsv: open("sales.csv"), salesJson: open("sales.ndjson"),
+  liensCsv: open("liens.csv"), liensJson: open("liens.ndjson"),
 };
 const bad: BadRow[] = [];
-let header = false, salesCount = 0;
+let header = false, salesCount = 0, lienCount = 0;
 await write(files.salesCsv, "source,source_id,sale_date,sale_price");
+await write(files.liensCsv, "source,source_id,lien_type,amount,recorded_date");
 
 for (const item of withBadRows(count, seed, badCount)) {
   if (!header) { await write(files.csv, Object.keys(item.property).join()); header = true; }
@@ -50,9 +52,14 @@ for (const item of withBadRows(count, seed, badCount)) {
     await write(files.salesJson, JSON.stringify(sale));
     salesCount++;
   }
+  for (const lien of item.liens) {
+    await write(files.liensCsv, Object.values(lien).map(cell).join());
+    await write(files.liensJson, JSON.stringify(lien));
+    lienCount++;
+  }
   if (item.bad) bad.push(item.bad);
 }
 
 for (const stream of Object.values(files)) { stream.end(); await finished(stream); }
 await writeFile(join(values.out, "bad-rows.json"), JSON.stringify(bad, null, 2) + "\n");
-console.log(`Wrote ${count} properties, ${salesCount} sales and ${bad.length} bad rows to ${values.out}/`);
+console.log(`Wrote ${count} properties, ${salesCount} sales, ${lienCount} liens and ${bad.length} bad rows to ${values.out}/`);

@@ -3,6 +3,7 @@ import { type Page, searchProperties } from "./api";
 import styles from "./App.module.css";
 import { Filters } from "./Filters";
 import { MapView } from "./MapView";
+import { Score } from "./Score";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const show = (value: number | null) => (value === null ? "—" : value.toLocaleString("en-US"));
@@ -69,18 +70,20 @@ export function App() {
           ) : !page ? (
             <p role="status">Searching…</p>
           ) : page.items.length === 0 ? (
-            <p role="status">No properties match. Widen a range, clear a filter or redraw the area.</p>
+            <p role="status">No properties match. Widen a range, clear a filter or redraw the area.
+              {params.has("deal") && " Ranking lists only active listings with no lien and enough nearby sales."}</p>
           ) : (
             <div className={styles.scroll}>
               <table>
                 <thead>
-                  <tr><th>Address</th><th>County</th><th>Type</th><th>Status</th><th>Zoning</th>
+                  <tr>{params.has("deal") && <th>Score</th>}<th>Address</th><th>County</th><th>Type</th><th>Status</th><th>Zoning</th>
                     <th>List price</th><th>Beds</th><th>Baths</th><th>Sq ft</th><th>Acres</th><th>Built</th></tr>
                 </thead>
                 <tbody>
                   {page.items.map((p) => (
                     <tr key={p.id}>
-                      <td>{p.address}<span>{p.city} {p.zip}</span></td>
+                      {p.parts && <td><Score score={p.score!} parts={p.parts} land={p.property_type === "land"} /></td>}
+                      <td>{p.address}<span>{p.city} {p.zip}</span>{p.has_lien && <span className={styles.lien}>Has lien</span>}</td>
                       <td>{p.county}</td>
                       <td>{p.property_type.replaceAll("_", " ")}</td>
                       <td>{p.status.replaceAll("_", " ")}</td>

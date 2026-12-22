@@ -6,7 +6,7 @@ import { parse } from "csv-parse";
 import type pg from "pg";
 import { from as copyFrom } from "pg-copy-streams";
 import type { z } from "zod";
-import { propertySchema, saleSchema } from "./validate";
+import { lienSchema, propertySchema, saleSchema } from "./validate";
 
 export interface ImportError { row: number; field: string | null; reason: string; raw: string }
 export interface ImportResult {
@@ -154,6 +154,32 @@ export function importSales(client: pg.ClientBase, file: string) {
         ORDER BY p.id, s.sale_date, s.row_number DESC
         ON CONFLICT (property_id, sale_date) DO UPDATE SET sale_price = EXCLUDED.sale_price
         WHERE t.sale_price <> EXCLUDED.sale_price
+        RETURNING (xmax = 0) AS is_new
+      )
+      SELECT count(*) FILTER (WHERE is_new)::int AS inserted, count(*) FILTER (WHERE NOT is_new)::int AS updated FROM upserted`);
+    return { read: staged.read, ...(result.rows[0] as { inserted: number; updated: number }) };
+  });
+}
+
+export function importLiens(client: pg.ClientBase, file: string) {
+  return inBatch(client, file, async (errors) => {
+    await client.query("CREATE TEMP TABLE lien_staging (row_number int, source text, source_id text, lien_type text, amount int, recorded_date date) ON COMMIT DROP");
+    const staged = await stage(client, file, "lien_staging", Object.keys(lienSchema.shape), (r) => lienSchema.safeParse(r));
+    for (const error of staged.errors) errors.push(error);
+
+    const orphans = await client.query(`
+      DELETE FROM lien_staging s WHERE NOT EXISTS (SELECT 1 FROM properties p WHERE p.source = s.source AND p.source_id = s.source_id)
+      RETURNING s.row_number AS row, row_to_json(s)::text AS raw`);
+    for (const o of orphans.rows) errors.push({ ...o, field: "source_id", reason: "no matching property" });
+
+    const result = await client.query(`
+      WITH upserted AS (
+        INSERT INTO liens AS t (property_id, lien_type, amount, recorded_date)
+        SELECT DISTINCT ON (p.id, s.lien_type, s.recorded_date) p.id, s.lien_type, s.amount, s.recorded_date
+        FROM lien_staging s JOIN properties p USING (source, source_id)
+        ORDER BY p.id, s.lien_type, s.recorded_date, s.row_number DESC
+        ON CONFLICT (property_id, lien_type, recorded_date) DO UPDATE SET amount = EXCLUDED.amount
+        WHERE t.amount <> EXCLUDED.amount
         RETURNING (xmax = 0) AS is_new
       )
       SELECT count(*) FILTER (WHERE is_new)::int AS inserted, count(*) FILTER (WHERE NOT is_new)::int AS updated FROM upserted`);

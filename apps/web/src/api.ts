@@ -1,4 +1,7 @@
+import type { ScoreParts } from "../../../packages/shared/src/index";
+
 export interface Property {
+  has_lien: boolean; score?: number; parts?: ScoreParts;
   id: number; address: string; city: string; county: string; zip: string;
   property_type: string; status: string; zoning_code: string;
   bedrooms: number | null; bathrooms: number | null; living_sqft: number | null;

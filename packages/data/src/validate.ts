@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PROPERTY_STATUSES, PROPERTY_TYPES } from "../../shared/src/index";
+import { LIEN_TYPES, PROPERTY_STATUSES, PROPERTY_TYPES } from "../../shared/src/index";
 
 const MAX_INT = 2_147_483_647;
 const blank = (v: unknown) => v === "" || v === null || v === undefined;
@@ -55,4 +55,8 @@ export const propertySchema = z
 
 export const saleSchema = z.object({
   source: text, source_id: text, sale_date: z.iso.date(), sale_price: num(whole(1)),
+});
+
+export const lienSchema = z.object({
+  source: text, source_id: text, lien_type: z.enum(LIEN_TYPES), amount: num(whole(1)), recorded_date: z.iso.date(),
 });
