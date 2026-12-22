@@ -13,6 +13,21 @@ interface MapData { mode: "clusters" | "parcels"; features: Feature[] }
 // The synthetic region. There are no online tiles, only our own shapes.
 const REGION: [number, number, number, number] = [-123.06, 45.24, -122.33, 45.77];
 const EMPTY = { type: "FeatureCollection" as const, features: [] };
+type Point = [number, number];
+const readArea = (value: string | null): Point[] =>
+  value ? value.split(";").map((pair) => pair.split(",").map(Number) as Point) : [];
+
+// The saved outline is a polygon. One still being drawn is a line with its corners.
+function areaShapes(points: Point[], drawing: boolean): GeoJSON.FeatureCollection {
+  const shape = (geometry: GeoJSON.Geometry) => ({ type: "Feature" as const, geometry, properties: {} });
+  if (points.length === 0) return EMPTY;
+  const ring = [...points, points[0]!];
+  if (!drawing) return { type: "FeatureCollection", features: [shape({ type: "Polygon", coordinates: [ring] })] };
+  const features = points.map((coordinates) => shape({ type: "Point", coordinates }));
+  if (points.length > 1) features.push(shape({ type: "LineString", coordinates: points.length > 2 ? ring : points }));
+  return { type: "FeatureCollection", features };
+}
+
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
@@ -31,10 +46,17 @@ function describe(p: Record<string, string | number | null>) {
   return box;
 }
 
-export function MapView({ filters }: { filters: string }) {
+export function MapView({ filters, onAreaChange }: { filters: string; onAreaChange: (area: string | null) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre>();
   const [note, setNote] = useState("Loading map…");
+  // Corners of the area being drawn, or null when not drawing.
+  const [draft, setDraft] = useState<Point[] | null>(null);
+  const drawing = draft !== null;
+  const drawingRef = useRef(drawing);
+  drawingRef.current = drawing;
+  const framed = useRef<{ map: MapLibre; rest: string }>(undefined);
+  const area = new URLSearchParams(filters).get("area");
 
   useEffect(() => {
     let created: MapLibre;
@@ -64,19 +86,52 @@ export function MapView({ filters }: { filters: string }) {
       for (const layer of ["fill", "points"]) {
         created.on("click", layer, (event: MapMouseEvent & { features?: GeoJSON.Feature[] }) => {
           const properties = event.features?.[0]?.properties;
-          if (properties) new Popup().setLngLat(event.lngLat).setDOMContent(describe({ list_price: null, ...properties })).addTo(created);
+          if (properties && !drawingRef.current) new Popup().setLngLat(event.lngLat).setDOMContent(describe({ list_price: null, ...properties })).addTo(created);
         });
-        created.on("mouseenter", layer, () => { created.getCanvas().style.cursor = "pointer"; });
-        created.on("mouseleave", layer, () => { created.getCanvas().style.cursor = ""; });
+        created.on("mouseenter", layer, () => { if (!drawingRef.current) created.getCanvas().style.cursor = "pointer"; });
+        created.on("mouseleave", layer, () => { if (!drawingRef.current) created.getCanvas().style.cursor = ""; });
       }
+      created.addSource("area", { type: "geojson", data: EMPTY });
+      created.addLayer({ id: "area-fill", type: "fill", source: "area", filter: ["==", ["geometry-type"], "Polygon"],
+        paint: { "fill-color": "#c2621d", "fill-opacity": 0.08 } });
+      created.addLayer({ id: "area-line", type: "line", source: "area", filter: ["!=", ["geometry-type"], "Point"],
+        paint: { "line-color": "#c2621d", "line-width": 2, "line-dasharray": [3, 2] } });
+      created.addLayer({ id: "area-points", type: "circle", source: "area", filter: ["==", ["geometry-type"], "Point"],
+        paint: { "circle-color": "#c2621d", "circle-radius": 5, "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
       setMap(created);
     });
     return () => { created.remove(); setMap(undefined); };
   }, []);
 
-  // A new search frames its matches.
+  useEffect(() => {
+    map?.getSource<GeoJSONSource>("area")!.setData(areaShapes(draft ?? readArea(area), draft !== null));
+  }, [map, draft, area]);
+
+  useEffect(() => {
+    if (!map || !drawing) return;
+    const add = (event: MapMouseEvent) => {
+      const { lng, lat } = event.lngLat.wrap();
+      const point: Point = [Number(lng.toFixed(6)), Number(lat.toFixed(6))];
+      setDraft((points) => (points && points.length < 50 ? [...points, point] : points));
+    };
+    map.on("click", add);
+    map.doubleClickZoom.disable();
+    map.getCanvas().style.cursor = "crosshair";
+    return () => {
+      map.off("click", add);
+      map.doubleClickZoom.enable();
+      map.getCanvas().style.cursor = "";
+    };
+  }, [map, drawing]);
+
+  // A new search frames its matches. A new area alone leaves the view where you drew it.
   useEffect(() => {
     if (!map) return;
+    const others = new URLSearchParams(filters);
+    others.delete("area");
+    const rest = others.toString();
+    if (framed.current?.map === map && framed.current.rest === rest) return;
+    framed.current = { map, rest };
     if (!filters) {
       map.fitBounds(REGION, { duration: 0 });
       return;
@@ -137,9 +192,28 @@ export function MapView({ filters }: { filters: string }) {
   }, [map, filters]);
 
   return (
-    <section aria-label="Map" className={styles.mapSection}>
+    <section aria-label="Map" className={drawing ? `${styles.mapSection} ${styles.drawing}` : styles.mapSection}>
       <div ref={container} className={styles.map} />
-      <p className={styles.note} role="status">{note}</p>
+      <div className={styles.areaBar}>
+        {draft ? (
+          <>
+            <button disabled={draft.length < 3} onClick={() => {
+              onAreaChange(draft.map((p) => p.join()).join(";"));
+              setDraft(null);
+            }}>Finish area</button>
+            <button className={styles.secondary} disabled={!draft.length} onClick={() => setDraft(draft.slice(0, -1))}>Undo point</button>
+            <button className={styles.secondary} onClick={() => setDraft(null)}>Cancel</button>
+          </>
+        ) : (
+          <>
+            <button className={styles.secondary} disabled={!map} onClick={() => setDraft([])}>{area ? "Redraw area" : "Draw area"}</button>
+            {area && <button className={styles.secondary} onClick={() => onAreaChange(null)}>Clear area</button>}
+          </>
+        )}
+        <p className={styles.note} role="status">
+          {draft ? `Click the map to outline an area, 3 points or more. ${draft.length} added.` : area ? `Showing the drawn area. ${note}` : note}
+        </p>
+      </div>
     </section>
   );
 }

@@ -6,6 +6,18 @@ const num = z.coerce.number().min(0).max(2_147_483_647);
 const whole = num.int();
 const name = z.string().min(1).max(100).refine((s) => !s.includes("\0"), "contains a null character");
 
+// A drawn polygon as "lng,lat;lng,lat;...". The last point joins back to the first.
+const area = z.string().max(2000).transform((value, ctx) => {
+  const points = value.split(";").map((pair) => pair.split(",").map((v) => (v.trim() ? Number(v) : NaN)));
+  const valid = points.length >= 3 && points.length <= 50
+    && points.every((p) => p.length === 2 && Math.abs(p[0]!) <= 180 && Math.abs(p[1]!) <= 90);
+  if (!valid) {
+    ctx.addIssue({ code: "custom", message: "expected 3 to 50 lng,lat points separated by semicolons" });
+    return z.NEVER;
+  }
+  return points as [number, number][];
+});
+
 export const searchSchema = z.strictObject({
   county: name.optional(),
   city: name.optional(),
@@ -17,6 +29,7 @@ export const searchSchema = z.strictObject({
   min_bathrooms: num.optional(), max_bathrooms: num.optional(),
   min_sqft: whole.optional(), max_sqft: whole.optional(),
   min_acres: num.optional(), max_acres: num.optional(),
+  area: area.optional(),
   sort: z.enum(["id", "price", "acres", "year_built"]).default("id"),
   order: z.enum(["asc", "desc"]).default("asc"),
   limit: whole.min(1).max(100).default(25),
@@ -52,7 +65,7 @@ function readCursor(search: Search) {
   throw new BadRequest("cursor is invalid for this search");
 }
 
-export type Filters = Partial<Pick<Search, (typeof EQUALS)[number] | `${"min" | "max"}_${keyof typeof RANGES}`>>;
+export type Filters = Partial<Pick<Search, "area" | (typeof EQUALS)[number] | `${"min" | "max"}_${keyof typeof RANGES}`>>;
 
 // Column names come only from the constants above; every user value is a parameter.
 export function buildWhere(filters: Filters) {
@@ -66,6 +79,11 @@ export function buildWhere(filters: Filters) {
     const max = filters[`max_${key as keyof typeof RANGES}`];
     if (min !== undefined) where.push(`${column} >= ${param(min)}::numeric`);
     if (max !== undefined) where.push(`${column} <= ${param(max)}::numeric`);
+  }
+  if (filters.area) {
+    const ring = [...filters.area, filters.area[0]!].map((p) => p.join(" ")).join();
+    // ST_MakeValid copes with outlines that cross themselves.
+    where.push(`ST_Intersects(location, ST_MakeValid(ST_GeomFromText(${param(`POLYGON((${ring}))`)}, 4326)))`);
   }
   return { where, values, param };
 }

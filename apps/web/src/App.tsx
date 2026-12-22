@@ -54,7 +54,12 @@ export function App() {
       <div className={styles.layout}>
         <Filters key={query} params={params} onSearch={(next) => go(next)} />
         <div className={styles.results}>
-        <MapView filters={mapFilters.toString()} />
+        <MapView filters={mapFilters.toString()} onAreaChange={(area) => {
+          const next = withCursor("");
+          if (area) next.set("area", area);
+          else next.delete("area");
+          go(next);
+        }} />
         <section aria-label="Results" aria-busy={!page && !error}>
           {error ? (
             <div role="alert">
@@ -64,7 +69,7 @@ export function App() {
           ) : !page ? (
             <p role="status">Searching…</p>
           ) : page.items.length === 0 ? (
-            <p role="status">No properties match. Widen a range or clear a filter.</p>
+            <p role="status">No properties match. Widen a range, clear a filter or redraw the area.</p>
           ) : (
             <div className={styles.scroll}>
               <table>

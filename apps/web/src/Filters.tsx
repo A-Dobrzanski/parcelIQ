@@ -34,6 +34,7 @@ export function Filters({ params, onSearch }: { params: URLSearchParams; onSearc
 
   return (
     <form className={styles.filters} onSubmit={submit} aria-label="Filters">
+      {params.has("area") && <input type="hidden" name="area" value={params.get("area")!} />}
       <label>City<input name="city" defaultValue={params.get("city") ?? ""} /></label>
       {SELECTS.map(([name, title, options]) => (
         <label key={name}>{title}

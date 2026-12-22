@@ -6,6 +6,7 @@ const QUERIES = [
   "city=Damascus&min_acres=5&sort=acres&order=desc", "zoning_code=EFU&max_price=900000",
   "min_bedrooms=4&min_bathrooms=3&max_price=500000&sort=year_built",
   "county=Multnomah&min_price=5000000",
+  "area=-122.8,45.24;-122.6,45.24;-122.6,45.35;-122.8,45.35&sort=price",
 ];
 const MAP_QUERIES = [
   "bbox=-123.1,45.2,-122.3,45.8&zoom=9",

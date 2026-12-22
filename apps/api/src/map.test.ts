@@ -65,6 +65,25 @@ describe.skipIf(!url)("map data", () => {
     expect((await get("/api/map/extent?city=Nowhere")).bbox).toBeNull();
   });
 
+  test("limits the search, map and extent to a drawn area", async () => {
+    // A triangle around the first two fixtures only.
+    const area = "area=-100.0035,40.0005;-99.999,40.0005;-100.002,40.004";
+    const only = "city=Mapville";
+    expect((await get(`/api/properties?${only}&${area}`)).items).toHaveLength(2);
+    expect((await get(`/api/map?${BOX}&zoom=16&${area}`)).features).toHaveLength(2);
+    expect((await get(`/api/map/extent?${only}&${area}`)).bbox).toEqual([-100.002, 40.001, -100.001, 40.002]);
+  });
+
+  test("accepts an outline that crosses itself", async () => {
+    const bowtie = "area=-100.01,39.99;-99.99,40.01;-99.99,39.99;-100.01,40.01";
+    expect((await app.inject({ url: `/api/properties?city=Mapville&${bowtie}` })).statusCode).toBe(200);
+  });
+
+  test.each(["area=1,2;3,4", "area=a,b;c,d;e,f", "area=200,0;0,0;0,1", "area=1,2,3;4,5;6,7"])(
+    "rejects %s",
+    async (query) => expect((await app.inject({ url: `/api/properties?${query}` })).statusCode).toBe(400),
+  );
+
   test.each(["zoom=10", "bbox=1,2,3&zoom=10", "bbox=5,5,1,1&zoom=10", "bbox=a,b,c,d&zoom=10", `${BOX}&zoom=99`, `${BOX}&zoom=10&sort=price`])(
     "rejects %s",
     async (query) => expect((await app.inject({ url: `/api/map?${query}` })).statusCode).toBe(400),
