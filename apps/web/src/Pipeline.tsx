@@ -1,8 +1,8 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { DEAL_LABELS, DEAL_TYPES, STAGE_LABELS, STAGES } from "../../../packages/shared/src/index";
 import styles from "./App.module.css";
+import { Header } from "./Header";
 import { addNote, listPipeline, removeSaved, type SavedProperty, updateSaved } from "./api";
-import { Nav } from "./Nav";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 // Today in the viewer's time zone, as YYYY-MM-DD.
@@ -28,25 +28,26 @@ export function Pipeline() {
   useEffect(() => { load().catch((e: Error) => setError(e.message)); }, []);
 
   return (
-    <main className={styles.page}>
-      <h1>ParcelIQ</h1>
-      <Nav current="pipeline" />
-      {error && <p role="alert">{error}</p>}
-      {!items ? (!error && <p role="status">Loading…</p>)
-        : items.length === 0 ? <p>Nothing saved yet. Use Save on a search result to start your pipeline.</p>
-        : STAGES.map((stage) => {
-          const inStage = items.filter((i) => i.stage === stage);
-          if (!inStage.length) return null;
-          return (
-            <section key={stage} aria-label={STAGE_LABELS[stage]}>
-              <h2>{STAGE_LABELS[stage]} ({inStage.length})</h2>
-              <div className={styles.cards}>
-                {inStage.map((item) => <Card key={item.property_id} item={item} run={run} />)}
-              </div>
-            </section>
-          );
-        })}
-    </main>
+    <>
+      <Header current="pipeline" />
+      <main className={styles.page}>
+        {error && <p role="alert">{error}</p>}
+        {!items ? (!error && <p role="status">Loading…</p>)
+          : items.length === 0 ? <p>Nothing saved yet. Use Save on a search result to start your pipeline.</p>
+          : STAGES.map((stage) => {
+            const inStage = items.filter((i) => i.stage === stage);
+            if (!inStage.length) return null;
+            return (
+              <section key={stage} aria-label={STAGE_LABELS[stage]}>
+                <h2>{STAGE_LABELS[stage]} ({inStage.length})</h2>
+                <div className={styles.cards}>
+                  {inStage.map((item) => <Card key={item.property_id} item={item} run={run} />)}
+                </div>
+              </section>
+            );
+          })}
+      </main>
+    </>
   );
 }
 

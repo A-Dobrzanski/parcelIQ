@@ -1,5 +1,6 @@
-.page { padding: 1.5rem 1rem; }
-.page h1 { margin: 0; font-size: 1.6rem; }
+.page { padding: 1rem 1rem 1.5rem; }
+.header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1.5rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); }
+.header h1 { margin: 0; font-size: 1.6rem; }
 .note { margin: 0 0 1.5rem; color: var(--muted); }
 .layout { display: grid; grid-template-columns: 20rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 .filters { display: grid; gap: 0.75rem; }
@@ -29,7 +30,7 @@
 .lien { color: #c2410c; font-weight: 600; }
 .breakdown summary { cursor: pointer; font-weight: 700; }
 .breakdown ul { margin: 0.3rem 0 0; padding-left: 1rem; min-width: 16rem; white-space: normal; font-size: 0.85rem; }
-.nav { display: flex; gap: 1rem; margin-bottom: 0.5rem; }
+.nav { display: flex; gap: 1rem; }
 .nav a { color: var(--accent); }
 .nav a[aria-current="page"] { font-weight: 700; text-decoration: none; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 1rem; align-items: start; }

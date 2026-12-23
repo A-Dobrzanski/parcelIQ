@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import type { DealType } from "../../../packages/shared/src/index";
 import { type Page, searchProperties } from "./api";
 import styles from "./App.module.css";
+import { Header } from "./Header";
 import { loadPicks, MAX_PICKS, MIN_PICKS, savePicks } from "./picks";
 import { Filters } from "./Filters";
 import { LazyMap } from "./LazyMap";
-import { Nav } from "./Nav";
 import { SaveButton } from "./SaveButton";
 import { Score } from "./Score";
 
@@ -62,85 +62,86 @@ export function App() {
   const onFirstPage = !params.has("cursor");
 
   return (
-    <main className={styles.page}>
-      <h1>ParcelIQ</h1>
-      <Nav current="search" />
-      <p className={styles.note}>Synthetic data for development. These are not real properties.</p>
-      <div className={styles.layout}>
-        <Filters key={query} params={params} onSearch={(next) => go(next)} />
-        <div className={styles.results}>
-        <LazyMap filters={mapFilters.toString()} onAreaChange={(area) => {
-          const next = withCursor("");
-          if (area) next.set("area", area);
-          else next.delete("area");
-          go(next);
-        }} />
-        <section aria-label="Results" aria-busy={!page && !error}>
-          {picks.length > 0 && (
-            <div className={styles.picks} role="group" aria-label="Comparison">
-              <span>{picks.length} of {MAX_PICKS} picked to compare</span>
-              {picks.length < MIN_PICKS
-                ? <span>Pick one more.</span>
-                : <a href={`/?view=compare&ids=${picks.join()}`}>Compare selected</a>}
-              <button className={styles.secondary} onClick={() => pick([])}>Clear</button>
-            </div>
-          )}
-          {error ? (
-            <div role="alert">
-              <p>{error}</p>
-              <button onClick={() => setAttempt((n) => n + 1)}>Try again</button>
-              {query && <> <button onClick={() => go(new URLSearchParams())}>Clear search</button></>}
-            </div>
-          ) : !page ? (
-            <p role="status">Searching…</p>
-          ) : page.items.length === 0 ? (
-            <p role="status">No properties match. Widen a range, clear a filter or redraw the area.
-              {params.has("deal") && " Ranking lists only active listings with no lien and enough nearby sales."}</p>
-          ) : (
-            <div className={styles.scroll}>
-              <table>
-                <thead>
-                  <tr>{params.has("deal") && <th>Score</th>}<th>Address</th><th>County</th><th>Type</th><th>Status</th><th>Zoning</th>
-                    <th>List price</th><th>Beds</th><th>Baths</th><th>Sq ft</th><th>Acres</th><th>Built</th></tr>
-                </thead>
-                <tbody>
-                  {page.items.map((p) => (
-                    <tr key={p.id}>
-                      {p.parts && <td><Score score={p.score!} parts={p.parts} land={p.property_type === "land"} /></td>}
-                      <td><a href={`/?view=report&id=${p.id}`}>{p.address}</a><span>{p.city} {p.zip}</span>{p.has_lien && <span className={styles.lien}>Has lien</span>}
-                        <div className={styles.save}><SaveButton id={p.id} address={p.address} stage={p.stage}
-                          deal={(params.get("deal") as DealType | null) ?? (p.property_type === "land" ? "land" : "flip")} />
-                          <label><input type="checkbox" aria-label={`Compare ${p.address}`} checked={picks.includes(p.id)}
-                            disabled={!picks.includes(p.id) && picks.length >= MAX_PICKS}
-                            onChange={(e) => pick(e.target.checked ? [...picks, p.id] : picks.filter((id) => id !== p.id))} /> Compare</label></div></td>
-                      <td>{p.county}</td>
-                      <td>{p.property_type.replaceAll("_", " ")}</td>
-                      <td>{p.status.replaceAll("_", " ")}</td>
-                      <td>{p.zoning_code}</td>
-                      <td>{p.list_price === null ? "Not listed" : money.format(p.list_price)}</td>
-                      <td>{show(p.bedrooms)}</td>
-                      <td>{show(p.bathrooms)}</td>
-                      <td>{show(p.living_sqft)}</td>
-                      <td>{show(p.lot_acres)}</td>
-                      <td>{p.year_built ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <nav className={styles.pager} aria-label="Pages">
-            <button disabled={onFirstPage} onClick={() => go(withCursor(trail.at(-1) ?? ""), trail.slice(0, -1))}>
-              {onFirstPage || trail.length ? "Previous" : "First page"}
-            </button>
-            <button disabled={!page?.next_cursor}
-              onClick={() => go(withCursor(page!.next_cursor!), [...trail, params.get("cursor") ?? ""])}>
-              Next
-            </button>
-          </nav>
-        </section>
+    <>
+      <Header current="search" />
+      <main className={styles.page}>
+        <p className={styles.note}>Synthetic data for development. These are not real properties.</p>
+        <div className={styles.layout}>
+          <Filters key={query} params={params} onSearch={(next) => go(next)} />
+          <div className={styles.results}>
+          <LazyMap filters={mapFilters.toString()} onAreaChange={(area) => {
+            const next = withCursor("");
+            if (area) next.set("area", area);
+            else next.delete("area");
+            go(next);
+          }} />
+          <section aria-label="Results" aria-busy={!page && !error}>
+            {picks.length > 0 && (
+              <div className={styles.picks} role="group" aria-label="Comparison">
+                <span>{picks.length} of {MAX_PICKS} picked to compare</span>
+                {picks.length < MIN_PICKS
+                  ? <span>Pick one more.</span>
+                  : <a href={`/?view=compare&ids=${picks.join()}`}>Compare selected</a>}
+                <button className={styles.secondary} onClick={() => pick([])}>Clear</button>
+              </div>
+            )}
+            {error ? (
+              <div role="alert">
+                <p>{error}</p>
+                <button onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+                {query && <> <button onClick={() => go(new URLSearchParams())}>Clear search</button></>}
+              </div>
+            ) : !page ? (
+              <p role="status">Searching…</p>
+            ) : page.items.length === 0 ? (
+              <p role="status">No properties match. Widen a range, clear a filter or redraw the area.
+                {params.has("deal") && " Ranking lists only active listings with no lien and enough nearby sales."}</p>
+            ) : (
+              <div className={styles.scroll}>
+                <table>
+                  <thead>
+                    <tr>{params.has("deal") && <th>Score</th>}<th>Address</th><th>County</th><th>Type</th><th>Status</th><th>Zoning</th>
+                      <th>List price</th><th>Beds</th><th>Baths</th><th>Sq ft</th><th>Acres</th><th>Built</th></tr>
+                  </thead>
+                  <tbody>
+                    {page.items.map((p) => (
+                      <tr key={p.id}>
+                        {p.parts && <td><Score score={p.score!} parts={p.parts} land={p.property_type === "land"} /></td>}
+                        <td><a href={`/?view=report&id=${p.id}`}>{p.address}</a><span>{p.city} {p.zip}</span>{p.has_lien && <span className={styles.lien}>Has lien</span>}
+                          <div className={styles.save}><SaveButton id={p.id} address={p.address} stage={p.stage}
+                            deal={(params.get("deal") as DealType | null) ?? (p.property_type === "land" ? "land" : "flip")} />
+                            <label><input type="checkbox" aria-label={`Compare ${p.address}`} checked={picks.includes(p.id)}
+                              disabled={!picks.includes(p.id) && picks.length >= MAX_PICKS}
+                              onChange={(e) => pick(e.target.checked ? [...picks, p.id] : picks.filter((id) => id !== p.id))} /> Compare</label></div></td>
+                        <td>{p.county}</td>
+                        <td>{p.property_type.replaceAll("_", " ")}</td>
+                        <td>{p.status.replaceAll("_", " ")}</td>
+                        <td>{p.zoning_code}</td>
+                        <td>{p.list_price === null ? "Not listed" : money.format(p.list_price)}</td>
+                        <td>{show(p.bedrooms)}</td>
+                        <td>{show(p.bathrooms)}</td>
+                        <td>{show(p.living_sqft)}</td>
+                        <td>{show(p.lot_acres)}</td>
+                        <td>{p.year_built ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <nav className={styles.pager} aria-label="Pages">
+              <button disabled={onFirstPage} onClick={() => go(withCursor(trail.at(-1) ?? ""), trail.slice(0, -1))}>
+                {onFirstPage || trail.length ? "Previous" : "First page"}
+              </button>
+              <button disabled={!page?.next_cursor}
+                onClick={() => go(withCursor(page!.next_cursor!), [...trail, params.get("cursor") ?? ""])}>
+                Next
+              </button>
+            </nav>
+          </section>
+          </div>
         </div>
-      </div>
-    </main>
+      </main>
+    </>
   );
 }

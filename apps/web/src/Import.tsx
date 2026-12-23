@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { type ImportKind, type ImportOutcome, listImports, type PastImport, type RejectedRow, rejectedRows, uploadFile } from "./api";
 import styles from "./App.module.css";
-import { Nav } from "./Nav";
+import { Header } from "./Header";
 
 const KINDS: { value: ImportKind; label: string }[] = [
   { value: "properties", label: "Properties" },
@@ -50,75 +50,76 @@ export function Import() {
   );
 
   return (
-    <main className={styles.page}>
-      <h1>ParcelIQ</h1>
-      <Nav current="import" />
-      <section aria-label="Import a file">
-        <h2>Import a file</h2>
-        <p>Use synthetic data only. A row that matches an existing record updates it, and there is no undo.</p>
-        <form className={styles.upload} onSubmit={submit}>
-          <label>What is in the file
-            <select value={kind} disabled={running} onChange={(e) => setKind(e.target.value as ImportKind)}>
-              {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
-            </select>
-          </label>
-          <label>File (.csv or .ndjson, up to 100 MB)
-            <input type="file" accept=".csv,.ndjson" disabled={running} onChange={(e) => setFile(e.target.files?.[0])} />
-          </label>
-          <button disabled={!file || running}>Import</button>
-        </form>
-        {running && <p role="status">Importing… A large file can take a few minutes. Keep this page open.</p>}
-        {error && <p role="alert">{error}</p>}
-      </section>
-
-      {outcome && (
-        <section aria-label="Result" className={styles.outcome}>
-          <h2>Imported {outcome.name}</h2>
-          <p role="status">
-            {count(outcome.read)} rows read: {count(outcome.inserted)} added, {count(outcome.updated)} updated, {count(outcome.read - outcome.inserted - outcome.updated - outcome.rejected)} unchanged, {count(outcome.rejected)} rejected.
-            {outcome.scores === "rebuilt" && " Scores were rebuilt."}
-          </p>
-          {outcome.scores === "failed" && <p role="alert">The rows were saved, but scores could not be rebuilt. Run npm run data:import to rebuild them.</p>}
-          {outcome.rejected > 0 && <Rejected rows={outcome.errors} total={outcome.rejected} />}
+    <>
+      <Header current="import" />
+      <main className={styles.page}>
+        <section aria-label="Import a file">
+          <h2>Import a file</h2>
+          <p>Use synthetic data only. A row that matches an existing record updates it, and there is no undo.</p>
+          <form className={styles.upload} onSubmit={submit}>
+            <label>What is in the file
+              <select value={kind} disabled={running} onChange={(e) => setKind(e.target.value as ImportKind)}>
+                {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+              </select>
+            </label>
+            <label>File (.csv or .ndjson, up to 100 MB)
+              <input type="file" accept=".csv,.ndjson" disabled={running} onChange={(e) => setFile(e.target.files?.[0])} />
+            </label>
+            <button disabled={!file || running}>Import</button>
+          </form>
+          {running && <p role="status">Importing… A large file can take a few minutes. Keep this page open.</p>}
+          {error && <p role="alert">{error}</p>}
         </section>
-      )}
 
-      <section aria-label="Earlier imports">
-        <h2>Earlier imports</h2>
-        {historyError && <p role="alert">{historyError}</p>}
-        {!history ? (!historyError && <p role="status">Loading…</p>) : history.length === 0 ? <p>Nothing has been imported yet.</p> : (
-          <div className={styles.scroll}>
-            <table>
-              <thead><tr><th>File</th><th>When</th><th>Read</th><th>Added</th><th>Updated</th><th>Rejected</th></tr></thead>
-              <tbody>
-                {history.map((past) => (
-                  <tr key={past.id}>
-                    <td>{past.file_name}</td>
-                    <td>{new Date(past.started_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</td>
-                    <td>{count(past.read)}</td>
-                    <td>{count(past.inserted)}</td>
-                    <td>{count(past.updated)}</td>
-                    <td>
-                      {past.rejected === 0 ? 0 : (
-                        <button className={styles.secondary} aria-label={`Show ${past.rejected} rejected rows from ${past.file_name}`} onClick={() => open(past)}>
-                          {count(past.rejected)}: show
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {opened && (
-          <section aria-label="Rejected rows">
-            <h3>Rejected rows from {opened.name}</h3>
-            <Rejected rows={opened.rows} total={history?.find((p) => p.id === opened.id)?.rejected ?? opened.rows.length} />
+        {outcome && (
+          <section aria-label="Result" className={styles.outcome}>
+            <h2>Imported {outcome.name}</h2>
+            <p role="status">
+              {count(outcome.read)} rows read: {count(outcome.inserted)} added, {count(outcome.updated)} updated, {count(outcome.read - outcome.inserted - outcome.updated - outcome.rejected)} unchanged, {count(outcome.rejected)} rejected.
+              {outcome.scores === "rebuilt" && " Scores were rebuilt."}
+            </p>
+            {outcome.scores === "failed" && <p role="alert">The rows were saved, but scores could not be rebuilt. Run npm run data:import to rebuild them.</p>}
+            {outcome.rejected > 0 && <Rejected rows={outcome.errors} total={outcome.rejected} />}
           </section>
         )}
-      </section>
-    </main>
+
+        <section aria-label="Earlier imports">
+          <h2>Earlier imports</h2>
+          {historyError && <p role="alert">{historyError}</p>}
+          {!history ? (!historyError && <p role="status">Loading…</p>) : history.length === 0 ? <p>Nothing has been imported yet.</p> : (
+            <div className={styles.scroll}>
+              <table>
+                <thead><tr><th>File</th><th>When</th><th>Read</th><th>Added</th><th>Updated</th><th>Rejected</th></tr></thead>
+                <tbody>
+                  {history.map((past) => (
+                    <tr key={past.id}>
+                      <td>{past.file_name}</td>
+                      <td>{new Date(past.started_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</td>
+                      <td>{count(past.read)}</td>
+                      <td>{count(past.inserted)}</td>
+                      <td>{count(past.updated)}</td>
+                      <td>
+                        {past.rejected === 0 ? 0 : (
+                          <button className={styles.secondary} aria-label={`Show ${past.rejected} rejected rows from ${past.file_name}`} onClick={() => open(past)}>
+                            {count(past.rejected)}: show
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {opened && (
+            <section aria-label="Rejected rows">
+              <h3>Rejected rows from {opened.name}</h3>
+              <Rejected rows={opened.rows} total={history?.find((p) => p.id === opened.id)?.rejected ?? opened.rows.length} />
+            </section>
+          )}
+        </section>
+      </main>
+    </>
   );
 }
 
