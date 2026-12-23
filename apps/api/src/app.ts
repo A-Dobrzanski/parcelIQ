@@ -6,6 +6,7 @@ import { getExtent, getMapData, mapSchema, extentSchema } from "./map";
 import { addNote, listPipeline, noteSchema, removeSaved, saveProperty, saveSchema, updateSaved, updateSchema } from "./pipeline";
 import { getReport } from "./report";
 import { BadRequest, getProperty, searchProperties, searchSchema } from "./search";
+import { listSearches, removeSearch, savedSearchSchema, saveSearch } from "./searches";
 
 const idSchema = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 
@@ -49,6 +50,15 @@ export function buildApp(db = new pg.Pool({ connectionString: process.env.DATABA
   });
   app.delete<{ Params: { id: string } }>("/api/pipeline/:id", async (request, reply) => {
     const found = await removeSaved(db, parse(idSchema, request.params.id));
+    return reply.code(found ? 204 : 404).send(found ? undefined : missing);
+  });
+  app.get("/api/searches", async () => listSearches(db));
+  app.post("/api/searches", async (request, reply) => {
+    const saved = await saveSearch(db, parse(savedSearchSchema, request.body));
+    return saved ? reply.code(201).send(saved) : reply.code(409).send({ message: "A search with that name already exists." });
+  });
+  app.delete<{ Params: { id: string } }>("/api/searches/:id", async (request, reply) => {
+    const found = await removeSearch(db, parse(idSchema, request.params.id));
     return reply.code(found ? 204 : 404).send(found ? undefined : missing);
   });
   importRoutes(app, db, parse, rescore);
