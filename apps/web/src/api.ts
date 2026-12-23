@@ -63,3 +63,22 @@ export async function getReport(id: number): Promise<Report> {
   if (!res?.ok) throw new Error("The service is not responding.");
   return res.json();
 }
+
+export type ImportKind = "properties" | "sales" | "liens";
+export interface RejectedRow { row: number; field: string | null; reason: string }
+export interface ImportCounts { read: number; inserted: number; updated: number; rejected: number }
+export interface ImportOutcome extends ImportCounts { batchId: string; errors: RejectedRow[]; scores: "rebuilt" | "unchanged" | "failed" }
+export interface PastImport extends ImportCounts { id: number; file_name: string; started_at: string }
+
+export async function uploadFile(kind: ImportKind, file: File): Promise<ImportOutcome> {
+  const res = await fetch(`/api/imports?${new URLSearchParams({ kind, name: file.name })}`, {
+    method: "POST",
+    headers: { "content-type": "application/x-parceliq-upload" },
+    body: file,
+  }).catch(() => null);
+  const body = await res?.json().catch(() => null);
+  if (!res?.ok || !body) throw new Error(body?.message ?? "The import did not finish. Check the history before trying again.");
+  return body;
+}
+export const listImports = async (): Promise<PastImport[]> => (await (await send("GET", "/api/imports")).json()).items;
+export const rejectedRows = async (id: number): Promise<RejectedRow[]> => (await (await send("GET", `/api/imports/${id}/errors`)).json()).items;

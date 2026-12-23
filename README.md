@@ -48,6 +48,10 @@ out unless you tick "Include my notes". Untick "Include scores" to leave the sco
 Tick "Compare" on two to four search results, then "Compare selected". The best score in a row is
 highlighted, and so is the lowest price per unit when all are homes or all are land.
 
+## Importing
+
+The Import page takes a properties, sales or liens file (`.csv` or `.ndjson`, up to 100 MB) and uses the same importer as `npm run data:import`. A row that matches an existing record updates it, and there is no undo. Scores are rebuilt when anything is added or updated.
+
 ## Design decisions
 
 - Assessed value is stored apart from real market value; tax figures are estimates.
