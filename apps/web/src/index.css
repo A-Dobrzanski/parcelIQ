@@ -1,9 +1,21 @@
-:root { color-scheme: light dark; --bg: #fff; --ink: #16251f; --muted: #52645c; --line: #d3ddd8; --accent: #1f5c46; --on-accent: #fff; }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #101a16; --ink: #e6eeea; --muted: #9db0a7; --line: #2c3d35; --accent: #8fd0b4; --on-accent: #10231b; }
+:root {
+  color-scheme: light dark;
+  --bg: #f1f4f1; --surface: #fff; --ink: #15241d; --muted: #52645b; --line: #d6ded8; --field: #b9c7be;
+  --accent: #1d6445; --on-accent: #fff; --tint: #e7f0ea; --brand: #143d2b; --on-brand: #f4faf6; --flag: #ee7a32; --warn: #ad430c;
+  --serif: Charter, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
 }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0c1511; --surface: #132019; --ink: #e5eee9; --muted: #9eb1a7; --line: #273a31; --field: #3d564a;
+    --accent: #8fd0b0; --on-accent: #0c231a; --tint: #1b3026; --brand: #0f2a1e; --warn: #ffa46b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--serif); line-height: 1.25; text-wrap: balance; }
+a { text-underline-offset: 0.18em; }
+:focus-visible { outline: 2px solid var(--flag); outline-offset: 2px; }
 @page { margin: 0.5in; }
 @media print {
-  :root { color-scheme: light; --bg: #fff; --ink: #000; --muted: #444; --line: #ccc; --accent: #000; --on-accent: #fff; }
+  :root { color-scheme: light; --bg: #fff; --surface: #fff; --ink: #000; --muted: #444; --line: #ccc; --accent: #000; --on-accent: #fff; --tint: #eee; --warn: #000; }
 }

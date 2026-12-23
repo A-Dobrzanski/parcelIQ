@@ -50,7 +50,7 @@ export function StrategySection({ id }: { id: number }) {
         <>
           {!result || !a ? <p>{data.reason}</p> : (
             <>
-              <p role="status"><strong>{result.best ? `Best fit: ${NAMES[result.best]}.` : "No strategy passes at this list price."}</strong></p>
+              <p role="status" className={styles.verdict} data-pass={result.best !== null}>{result.best ? `Best fit: ${NAMES[result.best]}.` : "No strategy passes at this list price."}</p>
               <table>
                 <thead><tr><th>Strategy</th><th>Result</th><th>Pass mark</th><th>Passes</th></tr></thead>
                 <tbody>
@@ -58,19 +58,19 @@ export function StrategySection({ id }: { id: number }) {
                     <th scope="row">BRRR</th>
                     <td>{result.brrr.cash_left > 0 ? `${money.format(result.brrr.cash_left)} of ${money.format(result.brrr.cash_in)} left in` : `All cash back, plus ${money.format(-result.brrr.cash_left)}`}; {money.format(result.brrr.cash_flow)} a month</td>
                     <td>At most {PASS_MARKS.brrr_cash_left_pct}% left in and {money.format(PASS_MARKS.brrr_cash_flow)} a month</td>
-                    <td>{result.brrr.passes ? "Yes" : "No"}</td>
+                    <td><span className={styles.tag} data-pass={result.brrr.passes}>{result.brrr.passes ? "Yes" : "No"}</span></td>
                   </tr>
                   <tr>
                     <th scope="row">Fix-and-flip</th>
                     <td>{money.format(result.flip.profit)} profit ({result.flip.margin_pct.toFixed(1)}% of after-repair value)</td>
                     <td>{PASS_MARKS.flip_margin_pct}% of after-repair value</td>
-                    <td>{result.flip.passes ? "Yes" : "No"}</td>
+                    <td><span className={styles.tag} data-pass={result.flip.passes}>{result.flip.passes ? "Yes" : "No"}</span></td>
                   </tr>
                   <tr>
                     <th scope="row">Fix-and-hold</th>
                     <td>{money.format(result.hold.cash_flow)} a month; {result.hold.return_pct.toFixed(1)}% on {money.format(result.hold.cash_in)} cash</td>
                     <td>{PASS_MARKS.hold_return_pct}% cash-on-cash</td>
-                    <td>{result.hold.passes ? "Yes" : "No"}</td>
+                    <td><span className={styles.tag} data-pass={result.hold.passes}>{result.hold.passes ? "Yes" : "No"}</span></td>
                   </tr>
                 </tbody>
               </table>

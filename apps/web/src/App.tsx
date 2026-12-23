@@ -68,7 +68,7 @@ export function App() {
       <main className={styles.page}>
         <p className={styles.note}>Synthetic data for development. These are not real properties.</p>
         <div className={styles.layout}>
-          <div>
+          <div className={styles.sidebar}>
             <SavedSearches query={query} onOpen={(next) => go(next)} />
             <Filters key={query} params={params} onSearch={(next) => go(next)} />
           </div>
@@ -119,7 +119,7 @@ export function App() {
                               onChange={(e) => pick(e.target.checked ? [...picks, p.id] : picks.filter((id) => id !== p.id))} /> Compare</label></div></td>
                         <td>{p.county}</td>
                         <td>{p.property_type.replaceAll("_", " ")}</td>
-                        <td>{p.status.replaceAll("_", " ")}</td>
+                        <td><span className={styles.status} data-status={p.status}>{p.status.replaceAll("_", " ")}</span></td>
                         <td>{p.zoning_code}</td>
                         <td>{p.list_price === null ? "Not listed" : money.format(p.list_price)}</td>
                         <td>{show(p.bedrooms)}</td>

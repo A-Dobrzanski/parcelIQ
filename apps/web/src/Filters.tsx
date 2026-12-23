@@ -72,8 +72,10 @@ export function Filters({ params, onSearch }: { params: URLSearchParams; onSearc
           {SORTS.map(([value, title]) => <option key={value} value={value}>{title}</option>)}
         </select>
       </label>
-      <button type="submit">Search</button>
-      <button type="button" className={styles.secondary} onClick={() => onSearch(new URLSearchParams())}>Clear filters</button>
+      <div className={styles.actions}>
+        <button type="submit">Search</button>
+        <button type="button" className={styles.secondary} onClick={() => onSearch(new URLSearchParams())}>Clear filters</button>
+      </div>
     </form>
   );
 }
