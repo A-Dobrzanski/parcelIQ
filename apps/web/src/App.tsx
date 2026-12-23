@@ -7,6 +7,7 @@ import { loadPicks, MAX_PICKS, MIN_PICKS, savePicks } from "./picks";
 import { Filters } from "./Filters";
 import { LazyMap } from "./LazyMap";
 import { SaveButton } from "./SaveButton";
+import { SavedSearches } from "./SavedSearches";
 import { Score } from "./Score";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -67,7 +68,10 @@ export function App() {
       <main className={styles.page}>
         <p className={styles.note}>Synthetic data for development. These are not real properties.</p>
         <div className={styles.layout}>
-          <Filters key={query} params={params} onSearch={(next) => go(next)} />
+          <div>
+            <SavedSearches query={query} onOpen={(next) => go(next)} />
+            <Filters key={query} params={params} onSearch={(next) => go(next)} />
+          </div>
           <div className={styles.results}>
           <LazyMap filters={mapFilters.toString()} onAreaChange={(area) => {
             const next = withCursor("");

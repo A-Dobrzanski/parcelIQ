@@ -10,7 +10,7 @@ test("saves a property and works it through the pipeline", async ({ page }) => {
   await page.goto("/?city=Damascus");
   const response = page.waitForResponse((r) => r.url().endsWith("/api/pipeline") && r.request().method() === "POST");
   // Rows already saved show a link, so this never touches one of yours.
-  await page.getByRole("button", { name: /^Save / }).first().click();
+  await page.locator("tbody").getByRole("button", { name: /^Save / }).first().click();
   const saved = await response;
   expect(saved.status()).toBe(201);
   created = saved.request().postDataJSON().property_id;

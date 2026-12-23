@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("ranks listings for a deal type and explains a score", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Rank for").selectOption("flip");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL(/deal=flip&.*sort=score/);
 
   const rows = page.locator("tbody tr");

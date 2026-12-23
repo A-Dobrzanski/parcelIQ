@@ -11,6 +11,15 @@
 .page button { cursor: pointer; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .page button.secondary { background: none; color: var(--accent); }
 .page button:disabled { opacity: 0.4; cursor: default; }
+.searches { margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.searches ul { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.35rem; }
+.searches li { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; }
+.page .searches li button { padding: 0.15rem 0.5rem; }
+.page .searches button.open { background: none; border: 0; padding-left: 0; color: var(--accent); text-align: left; text-decoration: underline; overflow-wrap: anywhere; }
+.page .searches button.open[aria-current] { font-weight: 700; text-decoration: none; }
+.searches form { display: grid; gap: 0.5rem; }
+.searches label { display: grid; gap: 0.2rem; }
+.searches p { margin: 0.5rem 0 0; }
 .scroll { overflow-x: auto; }
 .page table { width: 100%; border-collapse: collapse; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .page th, .page td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--line); }

@@ -82,3 +82,18 @@ export async function uploadFile(kind: ImportKind, file: File): Promise<ImportOu
 }
 export const listImports = async (): Promise<PastImport[]> => (await (await send("GET", "/api/imports")).json()).items;
 export const rejectedRows = async (id: number): Promise<RejectedRow[]> => (await (await send("GET", `/api/imports/${id}/errors`)).json()).items;
+
+export interface SavedSearch { id: number; name: string; query: string }
+export const listSearches = async (): Promise<SavedSearch[]> => (await (await send("GET", "/api/searches")).json()).items;
+export const removeSearch = (id: number) => send("DELETE", `/api/searches/${id}`);
+// "taken" means another search has this name and replace was not set.
+export async function saveSearch(name: string, query: string, replace = false): Promise<"saved" | "taken"> {
+  const res = await fetch("/api/searches", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name, query, replace }),
+  }).catch(() => null);
+  if (res?.status === 409) return "taken";
+  if (!res?.ok) throw new Error((await res?.json().catch(() => null))?.message ?? "The search was not saved.");
+  return "saved";
+}

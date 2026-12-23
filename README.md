@@ -52,6 +52,10 @@ highlighted, and so is the lowest price per unit when all are homes or all are l
 
 The Import page takes a properties, sales or liens file (`.csv` or `.ndjson`, up to 100 MB) and uses the same importer as `npm run data:import`. A row that matches an existing record updates it, and there is no undo. Scores are rebuilt when anything is added or updated.
 
+## Saved searches
+
+**Save search** on the Search page keeps the filters, ranking, sort order and drawn area under a name. It keeps the search, not the results. Run `npm run db:migrate` once to create its table.
+
 ## Design decisions
 
 - Assessed value is stored apart from real market value; tax figures are estimates.

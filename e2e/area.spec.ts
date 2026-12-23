@@ -19,7 +19,7 @@ test("filters to a drawn area, keeps it through a search, and clears it", async 
   await expect(map.getByRole("status")).toContainText("Showing the drawn area");
 
   await page.getByLabel("County").selectOption("Clackamas");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL(/county=Clackamas/);
   await expect(page).toHaveURL(/area=/);
 

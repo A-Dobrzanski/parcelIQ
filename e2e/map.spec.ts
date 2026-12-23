@@ -7,7 +7,7 @@ test("shows clusters for a search and parcels when zoomed in", async ({ page }) 
 
   const extent = page.waitForResponse((r) => r.url().includes("/api/map/extent?") && r.url().includes("city=Damascus"));
   await page.getByLabel("City").fill("Damascus");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await extent;
 
   // Zoom a step at a time, giving each step a moment to load.

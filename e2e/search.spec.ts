@@ -4,7 +4,7 @@ test("filters results, pages through them and restores from the URL", async ({ p
   await page.goto("/");
   await page.getByLabel("County").selectOption("Clackamas");
   await page.getByLabel("Acreage minimum").fill("5");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
 
   await expect(page).toHaveURL(/county=Clackamas&min_acres=5/);
   const rows = page.locator("tbody tr");
