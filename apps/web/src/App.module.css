@@ -126,11 +126,33 @@
 .page.compare td.best { background: var(--tint); box-shadow: inset 3px 0 var(--accent); font-weight: 700; }
 .compare .breakdown ul { min-width: 0; font-weight: 400; }
 
+/* How it works */
+.page.help { max-width: 70rem; }
+.page.help h2 { margin: 0.5rem 0; font-size: 2rem; }
+.lead { max-width: 40rem; margin: 0 0 0.5rem; font-size: 1.12rem; }
+.help .note { margin-bottom: 1.5rem; }
+.guide { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; }
+.tasks { flex: 1 1 16rem; display: grid; gap: 0.5rem; }
+.page .tasks button { min-height: 3rem; text-align: left; border-color: var(--line); background: var(--surface); color: var(--ink); }
+.page .tasks button:hover { border-color: var(--accent); filter: none; }
+.page .tasks button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+@media screen and (prefers-color-scheme: dark) {
+  .page .tasks button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+}
+.task { flex: 999 1 min(35rem, 100%); min-width: 0; padding: 1.75rem 2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.task h3 { margin: 0 0 1rem; font-size: 1.5rem; }
+.task ol { display: grid; gap: 0.9rem; margin: 0 0 1.25rem; padding: 0; list-style: none; counter-reset: step; }
+.task li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.85rem; align-items: center; counter-increment: step; }
+.task li::before { content: counter(step); display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--tint); color: var(--accent); font-weight: 700; }
+.tip { margin: 0 0 1.25rem; padding: 0.75rem 1rem; background: var(--bg); border-radius: 8px; }
+.page a.go { display: inline-block; padding: 0.6rem 1.1rem; border-radius: 5px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
+
 @media (max-width: 720px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .page { padding: 1rem 0.75rem 2rem; }
   .page.report, .page.compare { margin: 0; border-radius: 0; border-width: 0; padding: 1rem; }
   .nav a { padding: 0.5rem 0.6rem; }
+  .task { padding: 1.25rem 1rem; }
 }
 @media screen and (max-width: 40rem) {
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -69,6 +69,12 @@ Run `npm run db:migrate` once to create its tables.
 opens its summary with the strategy analysis. Nothing is looked up from the address, and it is compared with whatever sales
 are loaded. Only properties you added can be deleted, from their summary page.
 
+## How it works page
+
+**How it works** in the header (`/?view=help`) gives a short overview and step-by-step instructions for six
+tasks. Pick a task to see its steps. The text lives in `apps/web/src/HowItWorks.tsx`; update it when a button or
+page is renamed.
+
 ## Design decisions
 
 - Assessed value is stored apart from real market value; tax figures are estimates.

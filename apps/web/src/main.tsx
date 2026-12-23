@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { AddProperty } from "./AddProperty";
 import { App } from "./App";
 import { Compare } from "./Compare";
+import { HowItWorks } from "./HowItWorks";
 import { Import } from "./Import";
 import "./index.css";
 import { Pipeline } from "./Pipeline";
@@ -16,5 +17,6 @@ createRoot(document.getElementById("root")!).render(
     : view === "compare" ? <Compare initial={params.get("ids")} />
     : view === "import" ? <Import />
     : view === "add" ? <AddProperty />
+    : view === "help" ? <HowItWorks />
     : <App />,
 );
