@@ -88,6 +88,11 @@ td a, .card h3 a { color: var(--accent); }
 .page td.reason { white-space: normal; }
 .page label.assumption { display: grid; gap: 0.2rem; align-content: end; font-size: 0.8rem; }
 .report details { margin: 0.5rem 0; }
+.entry { display: grid; gap: 0.75rem; max-width: 46rem; }
+.entry fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: 0.75rem; align-items: end; margin: 0; border: 1px solid var(--line); border-radius: 6px; }
+.entry label { display: grid; gap: 0.2rem; min-width: 0; }
+.entry .note { margin: 0; }
+.entry > button { justify-self: start; }
 @media print {
   .toolbar { display: none; }
   .report { max-width: none; padding: 0; font-size: 12px; }

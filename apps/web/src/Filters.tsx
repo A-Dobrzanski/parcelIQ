@@ -47,6 +47,7 @@ export function Filters({ params, onSearch }: { params: URLSearchParams; onSearc
           {DEALS.map(([value, title]) => <option key={value} value={value}>{title}</option>)}
         </select>
       </label>
+      <label>Address contains<input name="address" defaultValue={params.get("address") ?? ""} /></label>
       <label>City<input name="city" defaultValue={params.get("city") ?? ""} /></label>
       {SELECTS.map(([name, title, options]) => (
         <label key={name}>{title}

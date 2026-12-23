@@ -47,6 +47,7 @@ export const removeSaved = (id: number) => send("DELETE", `/api/pipeline/${id}`)
 
 export interface Report {
   property: Property & {
+    source: string;
     rmv_land: number; rmv_improvement: number; assessed_value: number; tax_rate_per_1000: number; estimated_annual_tax: number;
     sales: { sale_date: string; sale_price: number }[];
     liens: { lien_type: string; amount: number; recorded_date: string }[];
@@ -112,3 +113,6 @@ export interface Analysis {
 export const getAnalysis = async (id: number): Promise<Analysis> => (await send("GET", `/api/properties/${id}/analysis`)).json();
 export const saveOverrides = (id: number, overrides: Overrides) => send("PUT", `/api/properties/${id}/analysis`, overrides);
 export const saveAssumptions = (assumptions: Assumptions) => send("PUT", "/api/analysis-settings", assumptions);
+
+export const addProperty = async (input: object): Promise<{ id: number }> => (await send("POST", "/api/properties", input)).json();
+export const deleteProperty = (id: number) => send("DELETE", `/api/properties/${id}`);

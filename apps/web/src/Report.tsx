@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { DEAL_LABELS, STAGE_LABELS } from "../../../packages/shared/src/index";
-import { getReport, type Report as Data } from "./api";
+import { deleteProperty, getReport, type Report as Data } from "./api";
 import styles from "./App.module.css";
 import { ScoreReasons } from "./Score";
 import { StrategySection } from "./StrategySection";
@@ -24,6 +24,7 @@ export function Report({ id }: { id: number }) {
   const [notes, setNotes] = useState(false);
   const [scores, setScores] = useState(true);
   const [strategy, setStrategy] = useState(true);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     getReport(id).then((report) => {
@@ -42,6 +43,7 @@ export function Report({ id }: { id: number }) {
   }
   const { property: p, nearby, saved } = data;
   const land = p.property_type === "land";
+  const added = p.source === "manual"; // Typed in by the user, so only what they entered is shown.
   const unit = land ? "per acre" : "per sq ft";
   const facts: [string, string | number][] = [
     ["List price", p.list_price === null ? "Not listed" : money.format(p.list_price)],
@@ -72,14 +74,23 @@ export function Report({ id }: { id: number }) {
         <label><input type="checkbox" checked={strategy} onChange={(e) => setStrategy(e.target.checked)} /> Include strategy</label>
         {saved && <label><input type="checkbox" checked={notes} onChange={(e) => setNotes(e.target.checked)} /> Include my notes</label>}
         <button onClick={() => window.print()}>Print</button>
+        {added && !deleting && <button className={styles.secondary} onClick={() => setDeleting(true)}>Delete property</button>}
+        {added && deleting && (
+          <span>
+            Delete it and its notes?{" "}
+            <button onClick={() => deleteProperty(id).then(() => window.location.assign("/"), (e: Error) => setError(e.message))}>Yes, delete</button>{" "}
+            <button className={styles.secondary} onClick={() => setDeleting(false)}>Keep</button>
+          </span>
+        )}
       </div>
+      {error && <p role="alert">{error}</p>}
       <h1>{p.address}</h1>
       <p>{p.city}, OR {p.zip} · {p.county} County</p>
-      <p className={styles.note}>Synthetic data, not a real property. Not an appraisal. Prepared {new Date().toLocaleDateString("en-US")}.</p>
+      <p className={styles.note}>{added ? "A property you added. It is compared with made-up sales." : "Synthetic data, not a real property."} Not an appraisal. Prepared {new Date().toLocaleDateString("en-US")}.</p>
       {list(facts)}
 
       <h2>Values and tax</h2>
-      {list(values)}
+      {list(added ? [["Annual property tax (entered)", money.format(p.estimated_annual_tax)]] : values)}
 
       {scores && (
         <>

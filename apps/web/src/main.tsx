@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { AddProperty } from "./AddProperty";
 import { App } from "./App";
 import { Compare } from "./Compare";
 import { Import } from "./Import";
@@ -14,5 +15,6 @@ createRoot(document.getElementById("root")!).render(
     : view === "report" ? <Report id={Number(params.get("id"))} />
     : view === "compare" ? <Compare initial={params.get("ids")} />
     : view === "import" ? <Import />
+    : view === "add" ? <AddProperty />
     : <App />,
 );

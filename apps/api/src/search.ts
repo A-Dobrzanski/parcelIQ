@@ -21,6 +21,7 @@ const area = z.string().max(2000).transform((value, ctx) => {
 export const searchSchema = z.strictObject({
   county: name.optional(),
   city: name.optional(),
+  address: name.optional(), // Any part of the street address.
   zoning_code: name.optional(),
   property_type: z.enum(PROPERTY_TYPES).optional(),
   status: z.enum(PROPERTY_STATUSES).optional(),
@@ -69,7 +70,7 @@ function readCursor(search: Search) {
   throw new BadRequest("cursor is invalid for this search");
 }
 
-export type Filters = Partial<Pick<Search, "area" | "deal" | (typeof EQUALS)[number] | `${"min" | "max"}_${keyof typeof RANGES}`>>;
+export type Filters = Partial<Pick<Search, "address" | "area" | "deal" | (typeof EQUALS)[number] | `${"min" | "max"}_${keyof typeof RANGES}`>>;
 
 // Column names come only from the constants above; every user value is a parameter.
 export function buildWhere(filters: Filters) {
@@ -84,6 +85,8 @@ export function buildWhere(filters: Filters) {
     if (min !== undefined) where.push(`${column} >= ${param(min)}::numeric`);
     if (max !== undefined) where.push(`${column} <= ${param(max)}::numeric`);
   }
+  // Wildcard characters in what was typed are matched as themselves.
+  if (filters.address !== undefined) where.push(`address ILIKE ${param(`%${filters.address.replace(/[\\%_]/g, "\\$&")}%`)}`);
   if (filters.area) {
     const ring = [...filters.area, filters.area[0]!].map((p) => p.join(" ")).join();
     // ST_MakeValid copes with outlines that cross themselves.

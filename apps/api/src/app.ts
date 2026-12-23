@@ -3,6 +3,7 @@ import pg from "pg";
 import { z } from "zod";
 import { assumptionsSchema, getAnalysis, overridesSchema, saveAssumptions, saveOverrides } from "./analysis";
 import { importRoutes, type Rescore } from "./imports";
+import { addProperty, newPropertySchema, removeProperty } from "./manual";
 import { getExtent, getMapData, mapSchema, extentSchema } from "./map";
 import { addNote, listPipeline, noteSchema, removeSaved, saveProperty, saveSchema, updateSaved, updateSchema } from "./pipeline";
 import { getReport } from "./report";
@@ -32,6 +33,11 @@ export function buildApp(db = new pg.Pool({ connectionString: process.env.DATABA
   });
 
   const missing = { message: "not found" };
+  app.post("/api/properties", async (request, reply) => reply.code(201).send(await addProperty(db, parse(newPropertySchema, request.body))));
+  app.delete<{ Params: { id: string } }>("/api/properties/:id", async (request, reply) => {
+    const found = await removeProperty(db, parse(idSchema, request.params.id));
+    return reply.code(found ? 204 : 404).send(found ? undefined : missing);
+  });
   app.get<{ Params: { id: string } }>("/api/properties/:id/report", async (request, reply) => {
     const report = await getReport(db, parse(idSchema, request.params.id));
     return report ?? reply.code(404).send({ message: "property not found" });

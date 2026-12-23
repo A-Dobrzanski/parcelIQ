@@ -63,6 +63,12 @@ A home's summary page compares BRRR, fix-and-flip and fix-and-hold against pass 
 until you enter your own, and the rates and repair costs are placeholders you can edit on that page.
 Run `npm run db:migrate` once to create its tables.
 
+## Finding and adding properties
+
+**Address contains** on the Search page matches any part of a street address. **Add property** saves a home you type in and
+opens its summary with the strategy analysis. Nothing is looked up from the address, and it is compared with whatever sales
+are loaded. Only properties you added can be deleted, from their summary page.
+
 ## Design decisions
 
 - Assessed value is stored apart from real market value; tax figures are estimates.
