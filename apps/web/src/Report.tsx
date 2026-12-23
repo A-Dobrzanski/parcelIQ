@@ -3,6 +3,7 @@ import { DEAL_LABELS, STAGE_LABELS } from "../../../packages/shared/src/index";
 import { getReport, type Report as Data } from "./api";
 import styles from "./App.module.css";
 import { ScoreReasons } from "./Score";
+import { StrategySection } from "./StrategySection";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const words = (value: string) => value.replaceAll("_", " ");
@@ -22,6 +23,7 @@ export function Report({ id }: { id: number }) {
   const [error, setError] = useState("");
   const [notes, setNotes] = useState(false);
   const [scores, setScores] = useState(true);
+  const [strategy, setStrategy] = useState(true);
 
   useEffect(() => {
     getReport(id).then((report) => {
@@ -67,6 +69,7 @@ export function Report({ id }: { id: number }) {
         <a href="/">Back to search</a>
         {saved && <a href="/?view=pipeline">Pipeline</a>}
         <label><input type="checkbox" checked={scores} onChange={(e) => setScores(e.target.checked)} /> Include scores</label>
+        <label><input type="checkbox" checked={strategy} onChange={(e) => setStrategy(e.target.checked)} /> Include strategy</label>
         {saved && <label><input type="checkbox" checked={notes} onChange={(e) => setNotes(e.target.checked)} /> Include my notes</label>}
         <button onClick={() => window.print()}>Print</button>
       </div>
@@ -93,6 +96,8 @@ export function Report({ id }: { id: number }) {
           )}
         </>
       )}
+
+      {strategy && <StrategySection id={id} />}
 
       <h2>Nearby sales</h2>
       {nearby.median === null ? <p>No comparable sales within 1 mile in 24 months.</p> : (

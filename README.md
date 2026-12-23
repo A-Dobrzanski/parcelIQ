@@ -56,6 +56,13 @@ The Import page takes a properties, sales or liens file (`.csv` or `.ndjson`, up
 
 **Save search** on the Search page keeps the filters, ranking, sort order and drawn area under a name. It keeps the search, not the results. Run `npm run db:migrate` once to create its table.
 
+## Strategy analysis
+
+A home's summary page compares BRRR, fix-and-flip and fix-and-hold against pass marks in
+`packages/shared/src/analysis.ts`. When several pass, BRRR comes first, then flip. **Condition and rent are made up**
+until you enter your own, and the rates and repair costs are placeholders you can edit on that page.
+Run `npm run db:migrate` once to create its tables.
+
 ## Design decisions
 
 - Assessed value is stored apart from real market value; tax figures are estimates.

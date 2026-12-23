@@ -6,7 +6,7 @@ const SHOWN = 8;
 
 // The same comparison the score uses (see packages/data/src/score.ts): same property type, or for land the
 // same zoning, within 1 mile, each property's latest sale, over 12 months or 24 if 12 has fewer than 5.
-async function nearbySales(db: pg.Pool, id: number) {
+export async function nearbySales(db: pg.Pool, id: number) {
   const { rows } = await db.query(`
     WITH subject AS (SELECT id, property_type, zoning_code, location FROM properties WHERE id = $1),
     -- Materialized, or Postgres reads the whole sales table again for every candidate sale.
@@ -32,12 +32,13 @@ async function nearbySales(db: pg.Pool, id: number) {
     ),
     used AS (SELECT * FROM windowed WHERE months = 24 OR recent)
     SELECT *, (SELECT count(*)::int FROM used) AS total,
-      (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY unit_price) FROM used) AS median
+      (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY unit_price) FROM used) AS median,
+      (SELECT percentile_cont(0.75) WITHIN GROUP (ORDER BY unit_price) FROM used) AS upper
     FROM used ORDER BY miles, sale_date DESC, address LIMIT ${SHOWN}`, [id]);
-  if (!rows[0]) return { months: 24, total: 0, median: null, sales: [] };
-  const { months, total, median } = rows[0];
+  if (!rows[0]) return { months: 24, total: 0, median: null, upper: null, sales: [] };
+  const { months, total, median, upper } = rows[0];
   return {
-    months, total, median,
+    months, total, median, upper,
     sales: rows.map(({ address, city, living_sqft, lot_acres, sale_price, sale_date, unit_price, miles }) =>
       ({ address, city, living_sqft, lot_acres, sale_price, sale_date, unit_price, miles })),
   };

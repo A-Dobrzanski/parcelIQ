@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import pg from "pg";
 import { z } from "zod";
+import { assumptionsSchema, getAnalysis, overridesSchema, saveAssumptions, saveOverrides } from "./analysis";
 import { importRoutes, type Rescore } from "./imports";
 import { getExtent, getMapData, mapSchema, extentSchema } from "./map";
 import { addNote, listPipeline, noteSchema, removeSaved, saveProperty, saveSchema, updateSaved, updateSchema } from "./pipeline";
@@ -34,6 +35,18 @@ export function buildApp(db = new pg.Pool({ connectionString: process.env.DATABA
   app.get<{ Params: { id: string } }>("/api/properties/:id/report", async (request, reply) => {
     const report = await getReport(db, parse(idSchema, request.params.id));
     return report ?? reply.code(404).send({ message: "property not found" });
+  });
+  app.get<{ Params: { id: string } }>("/api/properties/:id/analysis", async (request, reply) => {
+    const analysis = await getAnalysis(db, parse(idSchema, request.params.id));
+    return analysis ?? reply.code(404).send({ message: "property not found" });
+  });
+  app.put<{ Params: { id: string } }>("/api/properties/:id/analysis", async (request, reply) => {
+    const found = await saveOverrides(db, parse(idSchema, request.params.id), parse(overridesSchema, request.body));
+    return reply.code(found ? 204 : 404).send(found ? undefined : missing);
+  });
+  app.put("/api/analysis-settings", async (request, reply) => {
+    await saveAssumptions(db, parse(assumptionsSchema, request.body));
+    return reply.code(204).send();
   });
   app.get("/api/pipeline", async () => listPipeline(db));
   app.post("/api/pipeline", async (request, reply) => {

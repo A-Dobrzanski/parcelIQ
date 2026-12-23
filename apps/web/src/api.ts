@@ -1,3 +1,4 @@
+import type { analyze, Assumptions, Condition, Overrides } from "../../../packages/shared/src/analysis";
 import type { DealType, ScoreParts, Stage } from "../../../packages/shared/src/index";
 
 export interface Property {
@@ -97,3 +98,17 @@ export async function saveSearch(name: string, query: string, replace = false): 
   if (!res?.ok) throw new Error((await res?.json().catch(() => null))?.message ?? "The search was not saved.");
   return "saved";
 }
+
+export interface Analysis {
+  reason: string | null; // Why there is no result.
+  assumptions: Assumptions;
+  overrides: Overrides;
+  result: null | (ReturnType<typeof analyze> & {
+    condition: Condition; price: number; arv: number; repairs: number; rent: number; annual_tax: number;
+    market: { price_change_pct: number; sales: number; previous_sales: number } | null;
+    comps: { total: number; months: number; upper_unit: number };
+  });
+}
+export const getAnalysis = async (id: number): Promise<Analysis> => (await send("GET", `/api/properties/${id}/analysis`)).json();
+export const saveOverrides = (id: number, overrides: Overrides) => send("PUT", `/api/properties/${id}/analysis`, overrides);
+export const saveAssumptions = (assumptions: Assumptions) => send("PUT", "/api/analysis-settings", assumptions);
