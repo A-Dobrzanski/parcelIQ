@@ -70,11 +70,11 @@ async function stage<T extends Record<string, unknown>>(
   return { read, errors };
 }
 
-// One transaction per file: a fatal error changes nothing.
-async function inBatch(client: pg.ClientBase, file: string, load: (errors: ImportError[]) => Promise<{ read: number; inserted: number; updated: number }>): Promise<ImportResult> {
+// One transaction per file: a fatal error changes nothing. The name is what the history shows.
+async function inBatch(client: pg.ClientBase, name: string, load: (errors: ImportError[]) => Promise<{ read: number; inserted: number; updated: number }>): Promise<ImportResult> {
   await client.query("BEGIN");
   try {
-    const batch = await client.query("INSERT INTO import_batches (file_name) VALUES ($1) RETURNING id", [file]);
+    const batch = await client.query("INSERT INTO import_batches (file_name) VALUES ($1) RETURNING id", [name]);
     const batchId: string = batch.rows[0].id;
     const errors: ImportError[] = [];
     const counts = await load(errors);
@@ -103,8 +103,8 @@ const PLAIN = COLUMNS.filter((c) => !["latitude", "longitude", "parcel_wkt"].inc
 const TARGET = [...PLAIN, "location", "parcel"];
 const UPDATABLE = TARGET.filter((c) => c !== "source" && c !== "source_id");
 
-export function importProperties(client: pg.ClientBase, file: string) {
-  return inBatch(client, file, async (errors) => {
+export function importProperties(client: pg.ClientBase, file: string, name = file) {
+  return inBatch(client, name, async (errors) => {
     await client.query(`CREATE TEMP TABLE staging ON COMMIT DROP AS
       SELECT 0 AS row_number, ${PLAIN.join()}, 0::float8 AS latitude, 0::float8 AS longitude, ''::text AS parcel_wkt
       FROM properties WITH NO DATA`);
@@ -135,8 +135,8 @@ export function importProperties(client: pg.ClientBase, file: string) {
   });
 }
 
-export function importSales(client: pg.ClientBase, file: string) {
-  return inBatch(client, file, async (errors) => {
+export function importSales(client: pg.ClientBase, file: string, name = file) {
+  return inBatch(client, name, async (errors) => {
     await client.query("CREATE TEMP TABLE sale_staging (row_number int, source text, source_id text, sale_date date, sale_price int) ON COMMIT DROP");
     const staged = await stage(client, file, "sale_staging", Object.keys(saleSchema.shape), (r) => saleSchema.safeParse(r));
     for (const error of staged.errors) errors.push(error);
@@ -161,8 +161,8 @@ export function importSales(client: pg.ClientBase, file: string) {
   });
 }
 
-export function importLiens(client: pg.ClientBase, file: string) {
-  return inBatch(client, file, async (errors) => {
+export function importLiens(client: pg.ClientBase, file: string, name = file) {
+  return inBatch(client, name, async (errors) => {
     await client.query("CREATE TEMP TABLE lien_staging (row_number int, source text, source_id text, lien_type text, amount int, recorded_date date) ON COMMIT DROP");
     const staged = await stage(client, file, "lien_staging", Object.keys(lienSchema.shape), (r) => lienSchema.safeParse(r));
     for (const error of staged.errors) errors.push(error);

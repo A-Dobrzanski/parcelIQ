@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import pg from "pg";
 import { z } from "zod";
+import { importRoutes, type Rescore } from "./imports";
 import { getExtent, getMapData, mapSchema, extentSchema } from "./map";
 import { addNote, listPipeline, noteSchema, removeSaved, saveProperty, saveSchema, updateSaved, updateSchema } from "./pipeline";
 import { getReport } from "./report";
@@ -8,7 +9,7 @@ import { BadRequest, getProperty, searchProperties, searchSchema } from "./searc
 
 const idSchema = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 
-export function buildApp(db = new pg.Pool({ connectionString: process.env.DATABASE_URL })) {
+export function buildApp(db = new pg.Pool({ connectionString: process.env.DATABASE_URL }), rescore?: Rescore) {
   const app = Fastify();
   app.addHook("onClose", async () => db.end());
 
@@ -50,5 +51,6 @@ export function buildApp(db = new pg.Pool({ connectionString: process.env.DATABA
     const found = await removeSaved(db, parse(idSchema, request.params.id));
     return reply.code(found ? 204 : 404).send(found ? undefined : missing);
   });
+  importRoutes(app, db, parse, rescore);
   return app;
 }
