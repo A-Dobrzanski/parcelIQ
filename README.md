@@ -75,6 +75,19 @@ are loaded. Only properties you added can be deleted, from their summary page.
 tasks. Pick a task to see its steps. The text lives in `apps/web/src/HowItWorks.tsx`; update it when a button or
 page is renamed.
 
+## Investment planner
+
+**Planner** in the header (`/?view=planner`) picks which deals to buy, how to run each one (BRRR, flip or hold)
+and when, within a cash budget and reserve, then stress tests that plan. It compares reserves, shows each deal
+month by month, and lets you edit the properties, rates and risk levels (saved in your browser).
+
+It uses its own eight invented properties, not the imported search data, and needs no database. The math is in
+`packages/engine`; see its README for the rules. The page is in `apps/web/src/planner` and uses
+styled-components; the rest of the app uses CSS Modules.
+
+Comparing reserves tries a few levels and highlights the richest plan within your failure limit. That is not
+proof that no better plan exists.
+
 ## Design decisions
 
 - Assessed value is stored apart from real market value; tax figures are estimates.

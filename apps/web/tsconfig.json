@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2022", "DOM"], "jsx": "react-jsx", "types": ["vite/client"] },
+  "compilerOptions": { "lib": ["ES2023", "DOM"], "jsx": "react-jsx", "types": ["vite/client"], "allowImportingTsExtensions": true },
   "include": ["src"]
 }

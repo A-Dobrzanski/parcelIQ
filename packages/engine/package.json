@@ -1,0 +1,21 @@
+{
+  "name": "@parceliq/engine",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/engine/index.ts",
+    "./solver": "./src/solver/index.ts",
+    "./risk": "./src/risk/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "demo": "node scripts/demo.ts",
+    "plan": "node scripts/plan.ts",
+    "risk": "node scripts/risk.ts",
+    "reference": "python3 reference/build_reference.py"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "fast-check": "^5.0.1"
+  }
+}
