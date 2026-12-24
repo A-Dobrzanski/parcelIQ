@@ -36,6 +36,7 @@ export const Tabs = styled.div`
     button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
   }
 `;
+export const Choice = styled(Tabs)`margin-bottom: 0.9rem;`;
 export const Totals = styled.dl`
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 1.25rem; margin: 0 0 1.25rem;
   div { padding: 1rem 1.25rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
@@ -48,6 +49,9 @@ export const Scroll = styled.div`
   thead th { font-size: 0.85rem; color: var(--muted); background: var(--tint); }
   .n { text-align: right; }
   tr[data-best="true"] td { background: var(--tint); font-weight: 700; }
+  small { display: block; font-size: 0.82rem; font-weight: 400; color: var(--muted); }
+  input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
+  tbody th { font-weight: 400; }
   input:not([type="checkbox"]) { width: 7.5rem; min-height: 2.1rem; padding: 0.3rem 0.5rem; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--field); border-radius: 5px; }
 `;
 export const Problem = styled.p`color: var(--warn); font-weight: 600;`;

@@ -81,7 +81,10 @@ page is renamed.
 and when, within a cash budget and reserve, then stress tests that plan. It compares reserves, shows each deal
 month by month, and lets you edit the properties, rates and risk levels (saved in your browser).
 
-It uses its own eight invented properties, not the imported search data, and needs no database. The math is in
+It plans with your saved (pipeline) properties, or with eight invented examples. Saved properties take price
+(your offer if recorded, else list), repairs, after-repair value and rent from each report; rehab months are
+placeholders by condition, and HOA and utilities start at zero. Changes stay in your browser. Saved properties
+need the API and database; the examples do not. The math is in
 `packages/engine`; see its README for the rules. The page is in `apps/web/src/planner` and uses
 styled-components; the rest of the app uses CSS Modules.
 

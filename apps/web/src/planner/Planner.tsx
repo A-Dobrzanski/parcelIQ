@@ -1,10 +1,12 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Header } from "../Header";
 import { Editor } from "./Editor.tsx";
-import { defaultInputs, type Inputs, loadInputs, type Request, saveInputs, toRequest } from "./inputs.ts";
+import { defaultInputs, type Inputs, loadInputs, type Request, savedProperties, saveInputs, sourceOf, toRequest } from "./inputs.ts";
 import { Ledger } from "./Ledger.tsx";
+import { Picker } from "./Picker.tsx";
 import { PlanView } from "./PlanView.tsx";
 import { Reserves } from "./Reserves.tsx";
+import { loadSaved, type SavedRow } from "./saved.ts";
 import { Box, Button, Check, Field, Grid, Page, Problem, Quiet, Row, Tabs } from "./ui.ts";
 import { useJob } from "./useJob.ts";
 
@@ -14,6 +16,16 @@ export function Planner() {
   const [inputs, setInputs] = useState(loadInputs);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Plan");
   const [inputError, setInputError] = useState("");
+  const [rows, setRows] = useState<SavedRow[] | null>(null);
+  const [loadError, setLoadError] = useState("");
+  useEffect(() => {
+    // Without the service the examples still work.
+    loadSaved().then(setRows, (error: Error) => {
+      setRows([]);
+      setLoadError(`Your saved properties could not be loaded. ${error.message}`);
+    });
+  }, []);
+  const source = sourceOf(inputs, rows ?? []);
   const plan = useJob();
   const reserves = useJob();
   useEffect(() => { document.title = "Planner - ParcelIQ"; }, []);
@@ -23,7 +35,7 @@ export function Planner() {
   const request = (from: Inputs): Request | null => {
     try {
       setInputError("");
-      return toRequest(from);
+      return toRequest(from, rows ?? []);
     } catch (error) {
       setInputError((error as Error).message);
       return null;
@@ -49,7 +61,7 @@ export function Planner() {
   const changed = (ran: Request | null) => {
     if (!ran) return false;
     try {
-      const now = toRequest(inputs);
+      const now = toRequest(inputs, rows ?? []);
       const strip = (r: Request) => JSON.stringify({ ...r, settings: { ...r.settings, reserve: 0 } });
       return strip(now) !== strip(ran) || (ran === plan.request && now.settings.reserve !== ran.settings.reserve);
     } catch {
@@ -66,7 +78,8 @@ export function Planner() {
       <Header current="planner" />
       <Page>
         <h2>Investment planner</h2>
-        <Quiet>Which deals to buy, how to run each one, and when. These are invented example properties, separate from your search data, and the rates are placeholders.</Quiet>
+        <Quiet>Which deals to buy, how to run each one, and when. The rates are placeholders.</Quiet>
+        <Picker inputs={inputs} rows={rows} error={loadError} onChange={setInputs} />
         <Box as="form" onSubmit={submit}>
           <Grid>
             {text("budget", "Cash budget ($)")}
@@ -79,7 +92,7 @@ export function Planner() {
             <Check><input type="checkbox" checked={inputs.sellingCosts} onChange={(e) => setInputs({ ...inputs, sellingCosts: e.target.checked })} />Take selling costs off equity</Check>
           </Row>
           <Row>
-            <Button type="submit">Find the best plan</Button>
+            <Button type="submit" disabled={!rows}>Find the best plan</Button>
             {plan.working && <Button type="button" $quiet onClick={plan.reset}>Cancel</Button>}
           </Row>
         </Box>
@@ -96,9 +109,11 @@ export function Planner() {
             run(next);
           }} />
         ) : tab === "Properties and rates" ? (
-          <Editor inputs={inputs} onChange={setInputs} onReset={() => {
+          <Editor inputs={inputs} saved={source === "saved" ? savedProperties(inputs, rows ?? []) : null} onChange={setInputs} onReset={() => {
             const fresh = defaultInputs();
-            setInputs({ ...inputs, properties: fresh.properties, rates: fresh.rates, risk: fresh.risk });
+            // Which saved properties are ticked is a choice, not a value, so it is kept.
+            const edits = Object.fromEntries(Object.entries(inputs.edits).map(([id, e]) => [id, { include: e.include }]));
+            setInputs({ ...inputs, ...(source === "saved" ? { edits } : { properties: fresh.properties }), rates: fresh.rates, risk: fresh.risk });
           }} />
         ) : (
           <div aria-live="polite">

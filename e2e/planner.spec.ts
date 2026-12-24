@@ -4,6 +4,7 @@ test("finds a plan, shows a ledger, compares reserves and keeps edits", async ({
   test.setTimeout(180_000);
   await page.goto("/");
   await page.getByRole("link", { name: "Planner" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
   await page.getByRole("button", { name: "Find the best plan" }).click();
   const deals = page.getByRole("region", { name: "Deals in the plan" });
   await expect(deals).toBeVisible({ timeout: 90_000 });

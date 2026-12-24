@@ -3,6 +3,7 @@ import { DEFAULT_ASSUMPTIONS, SYNTHETIC_PROPERTIES } from "../../../../packages/
 import { type Assumptions, type Property, dollars, percent } from "../../../../packages/engine/src/engine/index.ts";
 import { DEFAULT_RISK, type RiskModel } from "../../../../packages/engine/src/risk/index.ts";
 import type { PlanSettings } from "../../../../packages/engine/src/solver/index.ts";
+import type { SavedRow } from "./saved.ts";
 
 export const PROPERTY_FIELDS = [
   ["purchasePrice", "Price ($)"], ["rehabBudget", "Rehab ($)"], ["rehabMonths", "Rehab months"],
@@ -24,6 +25,11 @@ export const RISK_FIELDS = [
 
 export interface Inputs {
   budget: string; reserve: string; months: string; limit: string; sameMonth: boolean; sellingCosts: boolean;
+  /** Where the properties come from. Empty until the person chooses. */
+  source: "" | "saved" | "examples";
+  /** Changes to saved properties, by id. */
+  edits: Record<string, Partial<PropertyText> & { include?: boolean }>;
+  /** The example properties. */
   properties: PropertyText[];
   rates: Record<(typeof RATE_FIELDS)[number][0], string>;
   risk: Record<(typeof RISK_FIELDS)[number][0], string>;
@@ -44,7 +50,7 @@ const money = (cents: number) => (cents / 100).toLocaleString("en-US");
 const rate = (ppm: number) => String(ppm / 10_000);
 
 export const defaultInputs = (): Inputs => ({
-  budget: "400,000", reserve: "50,000", months: "60", limit: "10", sameMonth: false, sellingCosts: false,
+  budget: "400,000", reserve: "50,000", months: "60", limit: "10", sameMonth: false, sellingCosts: false, source: "", edits: {},
   properties: SYNTHETIC_PROPERTIES.map((p) => ({
     id: p.id, name: p.name, hasLiens: p.hasLiens ?? false,
     purchasePrice: money(p.purchasePrice), rehabBudget: money(p.rehabBudget), rehabMonths: String(p.rehabMonths),
@@ -77,7 +83,18 @@ function read(label: string, parse: (text: string) => number, text: string): num
   }
 }
 
-export function toRequest(i: Inputs): Request {
+/** Until the person chooses, saved properties are used when any of them can be planned. */
+export const sourceOf = (i: Inputs, rows: SavedRow[]) => i.source || (rows.some((r) => r.base) ? "saved" : "examples");
+
+/** The saved properties that are ticked, with any changes applied. */
+export const savedProperties = (i: Inputs, rows: SavedRow[]): PropertyText[] => rows.flatMap((row) => {
+  const { include, ...changes } = i.edits[row.id] ?? {};
+  return row.base && include !== false ? [{ ...row.base, ...changes }] : [];
+});
+
+export function toRequest(i: Inputs, rows: SavedRow[] = []): Request {
+  const chosen = sourceOf(i, rows) === "saved" ? savedProperties(i, rows) : i.properties;
+  if (chosen.length === 0) throw new Error("Tick at least one saved property, or plan with the examples.");
   const base = DEFAULT_ASSUMPTIONS;
   const limit = Number(i.limit);
   if (i.limit.trim() === "" || !(limit >= 0 && limit <= 100)) throw new Error("The failure rate you accept must be from 0 to 100.");
@@ -92,7 +109,7 @@ export function toRequest(i: Inputs): Request {
       reuseCash: i.sameMonth ? "same-month" : "next-month",
       deductSellingCosts: i.sellingCosts,
     },
-    properties: i.properties.map((p) => {
+    properties: chosen.map((p) => {
       const amount = (field: PropertyField, label: string) => read(`${p.name}, ${label}`, dollars, p[field]);
       return {
         id: p.id, name: p.name, hasLiens: p.hasLiens,
