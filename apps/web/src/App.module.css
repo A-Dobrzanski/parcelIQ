@@ -45,7 +45,7 @@
 .scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .page table { width: 100%; border-collapse: collapse; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .page th, .page td { text-align: left; padding: 0.6rem 0.55rem; border-bottom: 1px solid var(--line); }
-.page thead th { font-size: 0.85rem; font-weight: 600; color: var(--muted); background: var(--tint); }
+.page thead th { font-size: 0.85rem; font-weight: 600; color: white; background: var(--accent); }
 .page tbody tr:last-child > * { border-bottom: 0; }
 .page tbody tr:hover > td { background: color-mix(in srgb, var(--tint) 55%, transparent); cursor: pointer; }
 .page tbody tr:nth-child(even) { background-color: var(--tint); }
@@ -133,7 +133,7 @@
 .page.help { max-width: 70rem; }
 .page.help h2 { margin: 0.5rem 0; font-size: 2rem; }
 .lead { max-width: 40rem; margin: 0 0 0.5rem; font-size: 1.12rem; }
-.help .note { margin-bottom: 1.5rem; }
+/* .help .note { margin-bottom: 1.5rem; } */
 .guide { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; }
 .tasks { flex: 1 1 16rem; display: grid; gap: 0.5rem; }
 .page .tasks button { min-height: 3rem; text-align: left; border-color: var(--line); background: var(--surface); color: var(--ink); }
