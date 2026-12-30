@@ -1,10 +1,12 @@
 import { type FormEvent, useEffect, useState } from "react";
+import styles from "../App.module.css";
 import { Header } from "../Header";
 import { Editor } from "./Editor.tsx";
 import { defaultInputs, type Inputs, loadInputs, type Request, savedProperties, saveInputs, sourceOf, toRequest } from "./inputs.ts";
 import { Ledger } from "./Ledger.tsx";
 import { Picker } from "./Picker.tsx";
 import { PlanView } from "./PlanView.tsx";
+import { ProgressLine } from "./ProgressLine.tsx";
 import { Reserves } from "./Reserves.tsx";
 import { loadSaved, type SavedRow } from "./saved.ts";
 import { Box, Button, Check, Field, Grid, Page, Problem, Quiet, Row, Tabs } from "./ui.ts";
@@ -57,28 +59,29 @@ export function Planner() {
   };
 
   const result = plan.results[0];
-  // The reserve is left out: using one from the comparison does not make the comparison out of date.
+  // The search time is left out: it is not one of the plan's numbers. So is the reserve: using one from the
+  // comparison does not make the comparison out of date.
   const changed = (ran: Request | null) => {
     if (!ran) return false;
     try {
       const now = toRequest(inputs, rows ?? []);
-      const strip = (r: Request) => JSON.stringify({ ...r, settings: { ...r.settings, reserve: 0 } });
+      const strip = (r: Request) => JSON.stringify({ ...r, seconds: 0, settings: { ...r.settings, reserve: 0 } });
       return strip(now) !== strip(ran) || (ran === plan.request && now.settings.reserve !== ran.settings.reserve);
     } catch {
       return true;
     }
   };
   const stale = changed(tab === "Compare reserves" ? reserves.request : tab === "Properties and rates" ? null : plan.request);
-  const text = (key: "budget" | "reserve" | "months" | "limit", title: string) => (
+  const text = (key: "budget" | "reserve" | "months" | "limit" | "seconds", title: string) => (
     <Field>{title}<input inputMode="decimal" value={inputs[key]} onChange={(e) => setInputs({ ...inputs, [key]: e.target.value })} /></Field>
   );
 
   return (
     <>
       <Header current="planner" />
-      <Page>
+      <Page className={`${styles.page} ${styles.help}`}>
         <h2>Investment planner</h2>
-        <Quiet>Which deals to buy, how to run each one, and when. The rates are placeholders.</Quiet>
+        <p className={styles.lead}>Which deals to buy, how to run each one, and when. The rates are placeholders.</p>
         <Picker inputs={inputs} rows={rows} error={loadError} onChange={setInputs} />
         <Box as="form" onSubmit={submit}>
           <Grid>
@@ -86,6 +89,7 @@ export function Planner() {
             {text("reserve", "Cash to keep in reserve ($)")}
             {text("months", "Plan length (months)")}
             {text("limit", "Highest failure rate I accept (%)")}
+            {text("seconds", "Longest search (seconds)")}
           </Grid>
           <Row>
             <Check><input type="checkbox" checked={inputs.sameMonth} onChange={(e) => setInputs({ ...inputs, sameMonth: e.target.checked })} />Spend refinance and sale cash in the month it arrives</Check>
@@ -117,7 +121,7 @@ export function Planner() {
           }} />
         ) : (
           <div aria-live="polite">
-            {plan.working ? <p>Searching and running the trials. This can take a little while.</p>
+            {plan.working ? <ProgressLine progress={plan.progress} seconds={plan.request?.seconds ?? 0} />
               : plan.error ? <Problem role="alert">{plan.error}</Problem>
               : !result || !plan.request ? <p>Set a budget and find a plan to see it here.</p>
               : tab === "Plan" ? <PlanView result={result} request={plan.request} />

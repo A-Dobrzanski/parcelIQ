@@ -65,8 +65,9 @@ export function App() {
   return (
     <>
       <Header current="search" />
-      <main className={styles.page}>
-        <p className={styles.note}>Synthetic data for development. These are not real properties.</p>
+      <main className={`${styles.page} ${styles.help}`}>
+        <h2>Property Search</h2>
+        <p className={styles.lead}>Synthetic data for development. These are not real properties.</p>
         <div className={styles.layout}>
           <div className={styles.sidebar}>
             <SavedSearches query={query} onOpen={(next) => go(next)} />

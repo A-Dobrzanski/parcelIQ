@@ -3,7 +3,7 @@ import styled from "styled-components";
 // The planner's own pieces. Colors and type come from the app's variables, so dark mode follows along.
 export const Page = styled.main`
   max-width: 71rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem;
-  h2 { margin: 0.25rem 0 0.25rem; font-size: 1.75rem; }
+  h2 { margin: 0.25rem 0 0.25rem; font-size: 2rem; }
   h3 { margin: 0 0 0.75rem; font-family: var(--serif); font-size: 1.25rem; }
   a { color: var(--accent); }
 `;
@@ -12,7 +12,7 @@ export const Box = styled.section`
   margin-bottom: 1.25rem; padding: 1.25rem 1.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
   @media (max-width: 720px) { padding: 1rem; }
 `;
-export const Grid = styled.div`display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: 0.9rem;`;
+export const Grid = styled.div`align-items: end; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: 0.9rem;`;
 export const Field = styled.label`
   display: grid; gap: 0.25rem; font-size: 0.9rem; font-weight: 600;
   input, select { width: 100%; min-width: 0; min-height: 2.35rem; padding: 0.4rem 0.6rem; font: inherit; font-weight: 400; color: var(--ink); background: var(--surface); border: 1px solid var(--field); border-radius: 5px; }

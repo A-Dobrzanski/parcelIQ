@@ -4,7 +4,7 @@ import {
 import { bridgeExitMonth } from "../engine/validate.ts";
 import { buildOption, monthsNeeded } from "../solver/options.ts";
 import type { DealOption, Plan, PortfolioInput } from "../solver/types.ts";
-import { RandomStream } from "./random.ts";
+import { RandomStream } from "../random.ts";
 import type { RiskModel, Shock, TrialDeal, TrialDetail } from "./types.ts";
 
 interface PlannedStep {

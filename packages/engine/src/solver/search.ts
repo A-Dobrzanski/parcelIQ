@@ -1,3 +1,4 @@
+import { RandomStream } from "../random.ts";
 import type { DealOption } from "./types.ts";
 
 /**
@@ -10,6 +11,9 @@ import type { DealOption } from "./types.ts";
  * that cannot reach the best plan found so far are dropped, then the
  * remaining choices are split in two. Bad prices only make a bound looser, so
  * they can slow the search but cannot make it wrong.
+ *
+ * A quick randomized search runs first, from a fixed seed. A good plan early
+ * lets the exact search drop far more; it plays no part in the proof.
  */
 export interface SearchResult {
   /** Chosen option index per property, or SKIP. */
@@ -18,6 +22,12 @@ export interface SearchResult {
   readonly complete: boolean;
   /** Upper bound on the total score. */
   readonly bound: number;
+}
+
+export interface SearchLimits {
+  readonly maxNodes: number;
+  /** Called every few milliseconds of work. Return false to stop with the best plan so far. */
+  readonly onProgress?: (bestScore: number, bound: number, nodes: number) => boolean;
 }
 
 export const SKIP = -1;
@@ -37,14 +47,10 @@ export const scoreOf = (o: DealOption): number => o.gain * SCORE_SCALE - o.start
 const SLACK = 0.5;
 const MARGIN = 1e-13;
 
-interface Item {
-  readonly index: number;
-  readonly score: number;
-  /** Contribution to each cash row, rows as described in cashRows. */
-  readonly rows: Float64Array;
-  readonly start: number;
-  readonly strategy: string;
-}
+/** Past this many open nodes the search goes depth first, to keep memory in check. */
+const MAX_OPEN = 40_000;
+/** Rounds of the opening randomized search, per property. */
+const ROUNDS = 60;
 
 /**
  * Row t is the cash effect at the end of month t. In next-month mode, row
@@ -61,317 +67,448 @@ export function cashRows(o: DealOption, nextMonth: boolean): Float64Array {
   return rows;
 }
 
+/** Options still allowed for each property. Entries are item numbers; item 0 is "skip". */
+type Domains = readonly Int32Array[];
+interface Node {
+  readonly domains: Domains;
+  readonly prices: Float64Array;
+  readonly bound: number;
+}
+
 export function search(
-  options: readonly (readonly DealOption[])[], available: number, nextMonth: boolean, maxNodes: number,
+  options: readonly (readonly DealOption[])[], available: number, nextMonth: boolean, { maxNodes, onProgress }: SearchLimits,
 ): SearchResult {
   const count = options.length;
-  const items: Item[][] = options.map((list) =>
-    list.map((o, index) => ({
-      index, score: scoreOf(o), rows: cashRows(o, nextMonth), start: o.startMonth, strategy: o.strategy as string,
-    })));
-  const rowCount = items.find((l) => l.length > 0)?.[0]!.rows.length ?? 1;
-  const skip: Item = { index: SKIP, score: 0, rows: new Float64Array(rowCount), start: -1, strategy: "skip" };
-  const domains: Item[][] = items.map((list) => [skip, ...withoutDominated(list)]);
 
-  const largestRow = Math.max(available, ...domains.flat().map((i) => i.rows.reduce((m, x) => Math.max(m, Math.abs(x)), 0)));
-  const largestScore = Math.max(0, ...domains.flat().map((i) => Math.abs(i.score)));
-
-  let best: Item[] = domains.map(() => skip);
-  let bestScore = 0;
-
-  const fits = (plan: readonly Item[]): boolean => {
-    for (let r = 0; r < rowCount; r++) {
-      let cash = available;
-      for (const item of plan) cash += item.rows[r]!;
-      if (cash < 0) return false;
-    }
-    return true;
-  };
-  const consider = (plan: readonly Item[]): boolean => {
-    const score = plan.reduce((sum, item) => sum + item.score, 0);
-    if (score < bestScore || (score === bestScore && !comesFirst(plan, best)) || !fits(plan)) return false;
-    best = [...plan];
-    bestScore = score;
-    return true;
-  };
-
-  /** Improves a workable plan by changing one or two properties at a time. */
-  const improve = (from: readonly Item[], pairs: boolean): void => {
-    let plan = [...from];
-    for (let moved = true; moved;) {
-      moved = false;
-      for (let p = 0; p < count; p++) {
-        const next = bestSwap(plan, p);
-        if (next && next.score > plan[p]!.score) {
-          plan[p] = next;
-          moved = true;
-        }
-      }
-      if (moved || !pairs) continue;
-      // Drop one property to make room for a better choice on another.
-      outer: for (let p = 0; p < count; p++) for (let q = 0; q < count; q++) {
-        if (p === q || plan[p] === skip) continue;
-        const trial = [...plan];
-        trial[p] = skip;
-        trial[q] = bestSwap(trial, q) ?? trial[q]!;
-        trial[p] = bestSwap(trial, p) ?? skip;
-        if (total(trial) > total(plan)) {
-          plan = trial;
-          moved = true;
-          break outer;
-        }
-      }
-    }
-    consider(plan);
-  };
-  const bestSwap = (plan: readonly Item[], p: number): Item | null => {
-    const room = new Float64Array(rowCount).fill(available);
-    plan.forEach((item, i) => {
-      if (i !== p) for (let r = 0; r < rowCount; r++) room[r]! += item.rows[r]!;
+  // Every option of every property, in one numbering. Item 0 stands for skipping.
+  const index = [SKIP];
+  const strategy = [-1];
+  const starts = [-1];
+  const scores = [0];
+  const rowsOf: Float64Array[] = [];
+  const all: Int32Array[] = options.map((list) => {
+    const rows = list.map((o) => cashRows(o, nextMonth));
+    const kept = withoutDominated(list.map(scoreOf), rows);
+    const names = kept.map((i) => {
+      index.push(i);
+      strategy.push(["brrr", "flip", "hold"].indexOf(list[i]!.strategy));
+      starts.push(list[i]!.startMonth);
+      rowsOf.push(rows[i]!);
+      return scores.push(scoreOf(list[i]!)) - 1;
     });
-    let found: Item | null = null;
-    for (const item of domains[p]!) {
-      if (found && item.score <= found.score) continue;
-      if (fitsRoom(item.rows, room)) found = item;
+    return Int32Array.from([0, ...names]);
+  });
+  const score = Float64Array.from(scores);
+  const itemCount = score.length;
+  const rowCount = rowsOf[0]?.length ?? 1;
+  rowsOf.unshift(new Float64Array(rowCount));
+  // The same numbers row by row, which is the order pricing reads them in.
+  const byRow = Array.from({ length: rowCount }, (_, r) => Float64Array.from(rowsOf, (rows) => rows[r]!));
+
+  // Best score first, so the first option that fits is the best one that fits.
+  const byScore = all.map((domain) => domain.slice().sort((a, b) => score[b]! - score[a]! || a - b));
+
+  let largestRow = available;
+  for (const rows of rowsOf) for (let r = 0; r < rowCount; r++) largestRow = Math.max(largestRow, Math.abs(rows[r]!));
+  const largestScore = score.reduce((most, s) => Math.max(most, Math.abs(s)), 0);
+
+  let best: number[] = all.map(() => 0);
+  let bestScore = 0;
+  let nodes = 0;
+
+  // Scratch space, reused so the hot loops do not allocate.
+  const values = new Float64Array(itemCount + count);
+  const place = new Int32Array(itemCount);
+  const ids = new Int32Array(itemCount + count);
+  const own = new Float64Array(itemCount + count);
+  const packed = Array.from({ length: rowCount }, () => new Float64Array(itemCount + count));
+  const packedRows = new Uint8Array(rowCount);
+  const slope = new Float64Array(rowCount);
+  const direction = new Float64Array(rowCount);
+  const share = new Float64Array(itemCount);
+
+  const total = (plan: readonly number[]) => plan.reduce((sum, i) => sum + score[i]!, 0);
+  /** Cash left in every row by a plan, leaving out up to two properties. */
+  const roomFor = (plan: readonly number[], p = -1, q = -1): Float64Array => {
+    const room = new Float64Array(rowCount).fill(available);
+    for (let k = 0; k < count; k++) if (k !== p && k !== q && plan[k] !== 0) {
+      const rows = rowsOf[plan[k]!]!;
+      for (let r = 0; r < rowCount; r++) room[r]! += rows[r]!;
     }
-    return found;
+    return room;
+  };
+  const fits = (item: number, room: Float64Array): boolean => {
+    const rows = rowsOf[item]!;
+    for (let r = 0; r < rowCount; r++) if (room[r]! + rows[r]! < 0) return false;
+    return true;
+  };
+  const consider = (plan: readonly number[]): boolean => {
+    const sum = total(plan);
+    if (sum < bestScore || (sum === bestScore && !comesFirst(plan, best)) || !fits(0, roomFor(plan))) return false;
+    best = [...plan];
+    bestScore = sum;
+    return true;
+  };
+  /** Tie rule: the first property that differs decides, earlier option wins, skipping comes last. */
+  const comesFirst = (a: readonly number[], b: readonly number[]): boolean => {
+    for (let p = 0; p < count; p++) if (a[p] !== b[p]) return b[p] === 0 || (a[p] !== 0 && a[p]! < b[p]!);
+    return false;
   };
 
-  improve(domains.map(() => skip), true);
-  for (let p = 0; p < count; p++) {
-    for (const strategy of ["brrr", "flip", "hold"]) {
-      const seed = domains.map(() => skip);
-      const first = domains[p]!.filter((i) => i.strategy === strategy).find((i) => fitsRoom(i.rows, new Float64Array(rowCount).fill(available)));
-      if (first) {
-        seed[p] = first;
-        improve(seed, true);
-      }
+  const root = relax({ domains: all, prices: new Float64Array(rowCount), bound: Infinity }, 1_500);
+  // Take the open node with the highest bound, then dive into its more promising half until it closes.
+  const open: Node[] = root ? [{ domains: all, prices: root.prices, bound: root.bound }] : [];
+  let current: Node | null = null;
+  let stopped = root ? !openingSearch(root.prices, root.bound) : false;
+  while (!stopped) {
+    if (!current) {
+      current = open.length > MAX_OPEN ? removeLast(open) : takeHighest(open);
+      if (!current) break;
     }
-  }
-
-  interface Node {
-    readonly domains: Item[][];
-    readonly prices: Float64Array;
-    readonly bound: number;
-  }
-  // Depth first, promising half first. The stack holds every open part of the search.
-  const stack: Node[] = [{ domains, prices: new Float64Array(rowCount), bound: Infinity }];
-  let nodes = 0;
-  while (stack.length > 0) {
-    if (nodes >= maxNodes) break;
-    const node = stack.pop()!;
-    if (node.bound < bestScore) continue;
+    if (current.bound < bestScore) {
+      current = null;
+      continue;
+    }
+    if (nodes >= maxNodes || (nodes % 32 === 31 && onProgress && !onProgress(bestScore, highestBound(), nodes))) {
+      stopped = true;
+      break;
+    }
     nodes++;
-    const result = relax(node.domains, node.prices, nodes === 1 ? 600 : 30);
-    if (!result) continue;
-    const { prices, bound, share } = result;
-    const left = propagate(result.domains);
-    if (!left) continue;
-
+    const result: ReturnType<typeof relax> = relax(current, 20);
+    const left: Domains | null = result && propagate(result.domains);
+    current = null;
+    if (!result || !left) continue;
     if (left.every((d) => d.length === 1)) {
       consider(left.map((d) => d[0]!));
       continue;
     }
-    const [near, far] = split(left, share);
-    stack.push({ domains: far, prices, bound }, { domains: near, prices, bound });
+    const [near, far] = split(left);
+    add(open, { domains: far, prices: result.prices, bound: result.bound });
+    current = { domains: near, prices: result.prices, bound: result.bound };
   }
 
-  const complete = stack.length === 0;
-  const bound = complete ? bestScore : Math.max(bestScore, ...stack.map((n) => n.bound));
-  return { choice: best.map((item) => item.index), nodes, complete, bound };
+  return { choice: best.map((item) => index[item]!), nodes, complete: !stopped, bound: stopped ? highestBound() : bestScore };
+
+  /** Nothing still open can beat this. The top of the heap has the highest bound. */
+  function highestBound(): number {
+    return Math.max(bestScore, current?.bound ?? 0, open[0]?.bound ?? 0);
+  }
+
+  /** Best-scoring option of property p that fits, by score plus the given prices. */
+  function bestFit(p: number, room: Float64Array, worth: Float64Array): number {
+    let found = 0;
+    let top = -Infinity;
+    for (const item of all[p]!) if (worth[item]! > top && fits(item, room)) {
+      found = item;
+      top = worth[item]!;
+    }
+    return top === -Infinity ? -1 : found;
+  }
+
+  /** Best-scoring option of property p that fits and scores above `floor`, or -1. */
+  function firstFit(p: number, room: Float64Array, floor = -Infinity): number {
+    for (const item of byScore[p]!) {
+      if (score[item]! <= floor) return -1;
+      if (fits(item, room)) return item;
+    }
+    return -1;
+  }
+
+  /** Changes one property at a time, then two, while that helps. */
+  function improve(from: readonly number[]): number[] {
+    const plan = [...from];
+    for (let moved = true; moved;) {
+      moved = false;
+      for (let p = 0; p < count; p++) {
+        const next = firstFit(p, roomFor(plan, p), score[plan[p]!]!);
+        if (next >= 0) {
+          plan[p] = next;
+          moved = true;
+        }
+      }
+      if (moved) continue;
+      for (let p = 0; p < count && !moved; p++) for (let q = 0; q < count && !moved; q++) {
+        if (p === q || plan[p] === 0) continue;
+        const room = roomFor(plan, p, q);
+        const a = firstFit(q, room);
+        if (a < 0) continue;
+        for (let r = 0; r < rowCount; r++) room[r]! += rowsOf[a]![r]!;
+        const b = firstFit(p, room, score[plan[p]!]! + score[plan[q]!]! - score[a]!);
+        if (b >= 0) {
+          plan[p] = b;
+          plan[q] = a;
+          moved = true;
+        }
+      }
+    }
+    return plan;
+  }
+
+  /**
+   * Looks for good plans: take a few properties out, put them back by score
+   * plus randomly shaken prices, improve, and keep the result if it is not
+   * much worse. False if asked to stop.
+   */
+  function openingSearch(prices: Float64Array, rootBound: number): boolean {
+    const random = new RandomStream("opening search");
+    consider(improve(best));
+    let plan = [...best];
+    const worth = new Float64Array(itemCount);
+    const rounds = ROUNDS * count;
+    for (let k = 0; k < rounds; k++) {
+      if (onProgress && k % 8 === 0 && !onProgress(bestScore, rootBound, 0)) return false;
+      const weight = random.unit() * 1.5;
+      worth.set(score);
+      for (let r = 0; r < rowCount; r++) if (prices[r]! > 0) {
+        const price = prices[r]! * weight * (0.5 + random.unit());
+        for (let i = 0; i < itemCount; i++) worth[i]! += price * byRow[r]![i]!;
+      }
+      const next = [...plan];
+      const order = Array.from({ length: count }, (_, p) => p);
+      for (let p = count - 1; p > 0; p--) {
+        const other = random.integer(0, p);
+        [order[p], order[other]] = [order[other]!, order[p]!];
+      }
+      const removed = order.slice(0, random.integer(2, Math.max(2, Math.ceil(count * 0.6))));
+      for (const p of removed) next[p] = 0;
+      // Taking out a deal that paid for others can leave the rest short. Such a start is skipped.
+      if (!fits(0, roomFor(next))) continue;
+      for (const p of removed) next[p] = Math.max(0, bestFit(p, roomFor(next, p), worth));
+      const improved = improve(next);
+      consider(improved);
+      if (total(improved) >= total(plan) || total(improved) > bestScore * (1 - 0.01 * (1 - k / rounds))) plan = improved;
+      if (k % 50 === 49) plan = [...best];
+    }
+    return true;
+  }
 
   /**
    * Drops options that break a cash row even if every other property did the
    * most it possibly could for that row. null means nothing workable is left.
    */
-  function propagate(start: Item[][]): Item[][] | null {
-    let current = start;
-    let most = current.map(rowMax);
-    for (;;) {
-      const room = new Float64Array(rowCount).fill(available);
+  function propagate(start: Domains): Domains | null {
+    const domains = [...start];
+    const most = domains.map(rowMax);
+    const room = new Float64Array(rowCount);
+    for (let changed = true; changed;) {
+      changed = false;
+      room.fill(available);
       for (const row of most) for (let r = 0; r < rowCount; r++) room[r]! += row[r]!;
-      let changed = false;
-      current = current.map((domain, p) => {
-        const others = new Float64Array(rowCount);
-        for (let r = 0; r < rowCount; r++) others[r] = room[r]! - most[p]![r]!;
-        const kept = domain.filter((item) => fitsRoom(item.rows, others));
-        if (kept.length < domain.length) {
+      for (let p = 0; p < count; p++) {
+        const others = room.map((x, r) => x - most[p]![r]!);
+        const kept = domains[p]!.filter((item) => fits(item, others));
+        if (kept.length === 0) return null;
+        if (kept.length < domains[p]!.length) {
+          domains[p] = kept;
+          most[p] = rowMax(kept);
           changed = true;
-          most = most.with(p, rowMax(kept));
         }
-        return kept;
-      });
-      if (current.some((d) => d.length === 0)) return null;
-      if (!changed) return current;
+      }
     }
+    return domains;
   }
 
-  function rowMax(domain: readonly Item[]): Float64Array {
+  function rowMax(domain: Int32Array): Float64Array {
     const row = new Float64Array(rowCount).fill(-Infinity);
-    for (const { rows } of domain) for (let r = 0; r < rowCount; r++) if (rows[r]! > row[r]!) row[r] = rows[r]!;
+    for (const item of domain) {
+      const rows = rowsOf[item]!;
+      for (let r = 0; r < rowCount; r++) if (rows[r]! > row[r]!) row[r] = rows[r]!;
+    }
     return row;
   }
 
   /** Rows some combination of these options could still break. Only these need a price. */
-  function tightRows(current: readonly Item[][]): number[] {
+  function tightRows(domains: Domains): number[] {
     const low = new Float64Array(rowCount).fill(available);
-    for (const domain of current) {
-      for (let r = 0; r < rowCount; r++) {
-        let min = Infinity;
-        for (const item of domain) if (item.rows[r]! < min) min = item.rows[r]!;
-        low[r]! += min;
+    const least = new Float64Array(rowCount);
+    for (const domain of domains) {
+      least.fill(Infinity);
+      for (const item of domain) {
+        const rows = rowsOf[item]!;
+        for (let r = 0; r < rowCount; r++) if (rows[r]! < least[r]!) least[r] = rows[r]!;
       }
+      for (let r = 0; r < rowCount; r++) low[r]! += least[r]!;
     }
     return [...low.keys()].filter((r) => low[r]! < 0);
   }
 
   /** Tightens row prices, dropping hopeless options. null means nothing here can win. */
-  function relax(start: readonly Item[][], startPrices: Float64Array, steps: number) {
-    let current = start.map((d) => [...d]);
-    const live = tightRows(current);
+  function relax(node: Node, steps: number): Node | null {
+    const domains = [...node.domains];
+    const live = tightRows(domains);
     let prices = new Float64Array(rowCount);
-    for (const r of live) prices[r] = startPrices[r]!;
-    let bestPrices = prices;
+    for (const r of live) prices[r] = node.prices[r]!;
+    let bestPrices = prices.slice();
     let bestBound = Infinity;
-    let bestSlack = 0;
     let step = 1;
     let stale = 0;
+    // The numbers this node needs, side by side in memory. This loop is most of the running time.
+    let size = 0;
+    for (const domain of domains) for (let d = 0; d < domain.length; d++) {
+      const item = domain[d]!;
+      place[item] = size;
+      own[size] = score[item]!;
+      ids[size++] = item;
+    }
+    packedRows.fill(0);
+    // "Skip" belongs to every property and is worth 0 at any price, so sharing its place is safe.
+    const picks: number[] = domains.map(() => 0);
+    const tops = new Float64Array(count);
     // Running average of which options the prices pick: a guess at the fractional optimum.
-    const share = new Map<Item, number>();
-    const slope = new Float64Array(rowCount);
-    let workable: Item[] | null = null;
+    share.fill(0);
+    direction.fill(0);
 
     for (let k = 0; k < steps; k++) {
-      const active = live.filter((r) => prices[r]! > 0);
-      const activePrices = active.map((r) => prices[r]!);
       let bound = 0;
-      for (let i = 0; i < active.length; i++) bound += activePrices[i]! * available;
-      const values: Float64Array[] = [];
-      const tops: number[] = [];
-      const picks: Item[] = [];
-      for (const domain of current) {
+      let priced = 0;
+      for (let at = 0; at < size; at++) values[at] = own[at]!;
+      for (let l = 0; l < live.length; l++) {
+        const price = prices[live[l]!]!;
+        if (price <= 0) continue;
+        priced += price;
+        bound += price * available;
+        const row = packed[l]!;
+        if (packedRows[l] === 0) {
+          const from = byRow[live[l]!]!;
+          for (let at = 0; at < size; at++) row[at] = from[ids[at]!]!;
+          packedRows[l] = 1;
+        }
+        for (let at = 0; at < size; at++) values[at]! += price * row[at]!;
+      }
+      for (let p = 0; p < count; p++) {
         let top = -Infinity;
-        let pick = domain[0]!;
-        const list = new Float64Array(domain.length);
-        for (let d = 0; d < domain.length; d++) {
-          const item = domain[d]!;
-          const { rows } = item;
-          let value = item.score;
-          for (let i = 0; i < active.length; i++) value += activePrices[i]! * rows[active[i]!]!;
-          list[d] = value;
+        for (const item of domains[p]!) {
+          const value = values[place[item]!]!;
           if (value > top) {
             top = value;
-            pick = item;
+            picks[p] = item;
           }
         }
-        values.push(list);
-        tops.push(top);
-        picks.push(pick);
+        tops[p] = top;
         bound += top;
       }
-      const priced = activePrices.reduce((sum, x) => sum + x, 0);
       const slack = SLACK + MARGIN * (count + 1) * (largestScore + priced * largestRow);
       if (bound < bestScore - slack) return null;
       for (let p = 0; p < count; p++) {
-        const need = bestScore - slack - bound + tops[p]!;
-        const list = values[p]!;
         // The top option always stays, so a domain never empties here.
-        if (list.some((v) => v < need)) current[p] = current[p]!.filter((_, i) => list[i]! >= need);
+        const need = bestScore - slack - bound + tops[p]!;
+        const kept = domains[p]!.filter((item) => values[place[item]!]! >= need);
+        if (kept.length < domains[p]!.length) domains[p] = kept;
       }
 
-      if (bound < bestBound - 1) {
-        bestBound = bound;
-        bestSlack = slack;
-        bestPrices = Float64Array.from(prices);
+      if (bound + slack < bestBound - 1) {
+        bestBound = bound + slack;
+        bestPrices = prices.slice();
         stale = 0;
       } else if (++stale >= 8) {
         step /= 2;
         stale = 0;
-        prices = Float64Array.from(bestPrices);
+        prices = bestPrices.slice();
+        direction.fill(0);
         if (step < 1e-3) break;
         continue;
       }
-      for (const [item, weight] of share) share.set(item, weight * 0.9);
-      for (const pick of picks) share.set(pick, (share.get(pick) ?? 0) + 0.1);
+      for (const domain of domains) for (const item of domain) share[item]! *= 0.9;
+      for (const item of picks) share[item]! += 0.1;
 
       let norm = 0;
       let ok = true;
       for (const r of live) {
         let cash = available;
-        for (const pick of picks) cash += pick.rows[r]!;
+        for (const item of picks) cash += byRow[r]![item]!;
         slope[r] = cash;
         if (cash < 0) ok = false;
-        if (cash < 0 || prices[r]! > 0) norm += cash * cash;
+        // Some of the last direction is kept, which stops the prices from zigzagging.
+        direction[r] = cash + MOMENTUM * direction[r]!;
+        if (direction[r]! < 0 || prices[r]! > 0) norm += direction[r]! ** 2;
       }
-      if (ok) {
-        consider(picks);
-        workable = picks;
-      }
+      if (ok) consider(picks);
       if (norm === 0) break;
-      const size = (step * Math.max(bound - bestScore, 1)) / norm;
-      for (const r of live) prices[r] = Math.max(0, prices[r]! - size * slope[r]!);
+      const length = (step * Math.max(bound - bestScore, 1)) / norm;
+      for (const r of live) prices[r] = Math.max(0, prices[r]! - length * direction[r]!);
     }
-    if (workable && nodes % 16 === 1) improve(workable, false);
-    return { domains: current, prices: bestPrices, bound: bestBound + bestSlack, share };
+    return { domains, prices: bestPrices, bound: Math.min(bestBound, node.bound) };
+  }
+
+  /** Splits the least settled property by strategy, or by closing month within one strategy. */
+  function split(domains: Domains): [Domains, Domains] {
+    let target = -1;
+    let least = Infinity;
+    domains.forEach((domain, p) => {
+      if (domain.length < 2) return;
+      let top = 0;
+      const kinds = new Set<number>();
+      for (const item of domain) {
+        top = Math.max(top, share[item]!);
+        kinds.add(strategy[item]!);
+      }
+      // Settling strategies before months cuts the search about fourfold.
+      if (top - kinds.size < least) {
+        least = top - kinds.size;
+        target = p;
+      }
+    });
+    const domain = domains[target]!;
+    const weight = (list: Int32Array) => list.reduce((sum, i) => sum + share[i]!, 0);
+    const kinds = [...new Set([...domain].map((i) => strategy[i]!))];
+    let inFirst: (item: number) => boolean;
+    if (kinds.length > 1) {
+      const heaviest = kinds.map((k) => ({ k, w: weight(domain.filter((i) => strategy[i] === k)) })).reduce((a, b) => (b.w > a.w ? b : a)).k;
+      inFirst = (i) => strategy[i] === heaviest;
+    } else {
+      const sum = weight(domain);
+      const first = domain.reduce((low, i) => Math.min(low, starts[i]!), Infinity);
+      const last = domain.reduce((high, i) => Math.max(high, starts[i]!), -Infinity);
+      const mean = sum > 0 ? domain.reduce((m, i) => m + starts[i]! * share[i]!, 0) / sum : first;
+      const cut = Math.max(first, Math.min(Math.floor(mean), last - 1));
+      inFirst = (i) => starts[i]! <= cut;
+    }
+    const a = domain.filter((i) => inFirst(i));
+    const b = domain.filter((i) => !inFirst(i));
+    const replace = (list: Int32Array): Domains => domains.map((d, p) => (p === target ? list : d));
+    return weight(a) >= weight(b) ? [replace(a), replace(b)] : [replace(b), replace(a)];
   }
 }
 
-const total = (plan: readonly Item[]): number => plan.reduce((sum, item) => sum + item.score, 0);
-
-function fitsRoom(rows: Float64Array, room: Float64Array): boolean {
-  for (let r = 0; r < rows.length; r++) if (room[r]! + rows[r]! < 0) return false;
-  return true;
-}
-
-/** Tie rule: the first property that differs decides, earlier option wins, skipping comes last. */
-function comesFirst(a: readonly Item[], b: readonly Item[]): boolean {
-  for (let p = 0; p < a.length; p++) {
-    const x = a[p]!.index;
-    const y = b[p]!.index;
-    if (x !== y) return y === SKIP || (x !== SKIP && x < y);
-  }
-  return false;
-}
+const MOMENTUM = 0.6;
 
 /** Drops options that are beaten on score and never better on cash. */
-function withoutDominated(list: readonly Item[]): Item[] {
-  return list.filter((a) => !list.some((b) => {
-    if (b.score <= a.score) return false;
-    for (let r = 0; r < a.rows.length; r++) if (b.rows[r]! < a.rows[r]!) return false;
-    return true;
-  }));
-}
-
-/** Splits the least settled property by strategy, or by closing month within one strategy. */
-function split(domains: Item[][], share: ReadonlyMap<Item, number>): [Item[][], Item[][]] {
-  let target = -1;
-  let least = Infinity;
-  domains.forEach((domain, p) => {
-    if (domain.length < 2) return;
-    const top = Math.max(...domain.map((i) => share.get(i) ?? 0));
-    // Settling strategies before months cuts the search about fourfold.
-    const settled = top - new Set(domain.map((i) => i.strategy)).size;
-    if (settled < least) {
-      least = settled;
-      target = p;
-    }
+function withoutDominated(scores: readonly number[], rows: readonly Float64Array[]): number[] {
+  return scores.flatMap((s, a) => {
+    const beaten = scores.some((other, b) => other > s && rows[b]!.every((cash, r) => cash >= rows[a]![r]!));
+    return beaten ? [] : [a];
   });
-  const domain = domains[target]!;
-  const weight = (list: readonly Item[]) => list.reduce((sum, i) => sum + (share.get(i) ?? 0), 0);
-
-  const groups = [...new Set(domain.map((i) => i.strategy))].map((s) => domain.filter((i) => i.strategy === s));
-  let first: Item[];
-  if (groups.length > 1) {
-    first = groups.reduce((a, b) => (weight(b) > weight(a) ? b : a));
-  } else {
-    const all = weight(domain);
-    const mean = all > 0 ? domain.reduce((sum, i) => sum + i.start * (share.get(i) ?? 0), 0) / all : Infinity;
-    const lastStart = Math.max(...domain.map((i) => i.start));
-    const cut = Math.min(Math.floor(mean), lastStart - 1);
-    first = domain.filter((i) => i.start <= cut);
-    if (first.length === 0) first = [domain[0]!];
-  }
-  const rest = domain.filter((i) => !first.includes(i));
-  const replace = (list: Item[]) => domains.map((d, p) => (p === target ? list : d));
-  return weight(first) >= weight(rest) ? [replace(first), replace(rest)] : [replace(rest), replace(first)];
 }
+
+// Open nodes are kept as a heap with the highest bound on top.
+function add(heap: Node[], node: Node): void {
+  let at = heap.push(node) - 1;
+  while (at > 0) {
+    const parent = (at - 1) >> 1;
+    if (heap[parent]!.bound >= node.bound) break;
+    heap[at] = heap[parent]!;
+    at = parent;
+  }
+  heap[at] = node;
+}
+
+function takeHighest(heap: Node[]): Node | null {
+  const top = heap[0];
+  const last = heap.pop();
+  if (!top || !last) return null;
+  if (heap.length === 0) return top;
+  let at = 0;
+  for (;;) {
+    let child = 2 * at + 1;
+    if (child >= heap.length) break;
+    if (child + 1 < heap.length && heap[child + 1]!.bound > heap[child]!.bound) child++;
+    if (heap[child]!.bound <= last.bound) break;
+    heap[at] = heap[child]!;
+    at = child;
+  }
+  heap[at] = last;
+  return top;
+}
+
+/** The end of a heap is a leaf, so removing it keeps the heap in order. */
+const removeLast = (heap: Node[]): Node | null => heap.pop() ?? null;

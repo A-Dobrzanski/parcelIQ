@@ -36,9 +36,9 @@ export function AddProperty() {
   return (
     <>
       <Header current="add" />
-      <main className={styles.page}>
+      <main className={`${styles.page} ${styles.help}`}>
         <h2>Add a property</h2>
-        <p>Nothing is looked up from the address, so enter the details yourself. It is saved only in your database.</p>
+        <p className={styles.lead}>Nothing is looked up from the address, so enter the details yourself. It is saved only in your database.</p>
         <p className={styles.note}>Nearby sales are still made up, so the value and verdict will not reflect the real market.</p>
         <form className={styles.entry} onSubmit={submit} aria-label="New property">
           <fieldset>
@@ -52,7 +52,7 @@ export function AddProperty() {
             {number("latitude", "Latitude (optional)", false, "any")}
             {number("longitude", "Longitude (optional)", false, "any")}
           </fieldset>
-          <p className={styles.note}>Without latitude and longitude, the home is placed in the middle of its city.</p>
+          <p className={styles.note}>*Without latitude and longitude, the home is placed in the middle of its city.</p>
           <fieldset>
             <legend>The home</legend>
             <label>Property type

@@ -1,17 +1,34 @@
 import { type Cents, simulate } from "../../../../packages/engine/src/engine/index.ts";
 import { type RiskReport, stressTest } from "../../../../packages/engine/src/risk/index.ts";
-import { type Plan, type PlannedDeal, solvePortfolio } from "../../../../packages/engine/src/solver/index.ts";
+import { type Plan, type PlannedDeal, type Progress, solvePortfolio } from "../../../../packages/engine/src/solver/index.ts";
 import type { Request } from "./inputs.ts";
 
 export interface Result { reserve: Cents; plan: Plan; report: RiskReport }
 
-/** The best plan for one reserve, and how it holds up in the trials. */
-export function calculate(request: Request, reserve: Cents = request.settings.reserve ?? 0): Result {
+/** What the page can say while it waits. */
+export type Stage = ({ step: "search"; seconds: number } & Progress) | { step: "trials" };
+
+/** The best plan found in the time allowed for one reserve, and how it holds up in the trials. */
+export function calculate(
+  request: Request, reserve: Cents = request.settings.reserve ?? 0, report: (stage: Stage) => void = () => {},
+): Result {
   const input = { properties: request.properties, assumptions: request.assumptions, settings: { ...request.settings, reserve } };
-  const plan = solvePortfolio(input);
-  const report = stressTest(input, plan, { seed: request.seed, trials: request.trials, model: request.risk });
-  return { reserve, plan, report };
+  const started = performance.now();
+  let told = -Infinity;
+  const plan = solvePortfolio(input, (progress) => {
+    const now = performance.now();
+    if (now - told >= 500) {
+      told = now;
+      report({ step: "search", seconds: Math.floor((now - started) / 1000), ...progress });
+    }
+    return now - started < request.seconds * 1000;
+  });
+  report({ step: "trials" });
+  return { reserve, plan, report: stressTest(input, plan, { seed: request.seed, trials: request.trials, model: request.risk }) };
 }
+
+/** How far above a plan the best possible one could still be, as a percentage. 0 means proven best. */
+export const gap = (best: Cents, upperBound: Cents) => (best > 0 ? Math.max(0, upperBound / best - 1) * 100 : 0);
 
 /** Reserves worth comparing: none, the one asked for, and larger shares of the budget. */
 export function reserveLevels({ budget, reserve = 0 }: Request["settings"]): Cents[] {

@@ -88,6 +88,10 @@ need the API and database; the examples do not. The math is in
 `packages/engine`; see its README for the rules. The page is in `apps/web/src/planner` and uses
 styled-components; the rest of the app uses CSS Modules.
 
+The search stops after **Longest search** seconds (30 unless you change it) and shows the best plan so far while it
+runs. Up to about 12 properties it usually finishes and proves its answer. Past that it still finds a strong plan and
+says how much better the best possible one could be. A search cut short can differ between computers.
+
 Comparing reserves tries a few levels and highlights the richest plan within your failure limit. That is not
 proof that no better plan exists.
 

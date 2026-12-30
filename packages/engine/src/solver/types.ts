@@ -19,6 +19,14 @@ export interface PlanSettings {
   readonly maxNodes?: number;
 }
 
+/** How the search stands. Both figures are net worth at the end of the plan. */
+export interface Progress {
+  readonly best: Cents;
+  /** No plan can end above this. */
+  readonly upperBound: Cents;
+  readonly nodes: number;
+}
+
 export interface PortfolioInput {
   readonly properties: readonly Property[];
   readonly assumptions: Assumptions;
@@ -53,7 +61,7 @@ export interface PlannedDeal {
 }
 
 export interface Plan {
-  /** "optimal" is proven. "limit" means maxNodes ran out; see upperBound. */
+  /** "optimal" is proven. "limit" means the search was stopped early; see upperBound. */
   readonly status: "optimal" | "limit";
   /** In closing order. */
   readonly deals: readonly PlannedDeal[];

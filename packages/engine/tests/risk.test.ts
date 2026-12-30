@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { DEFAULT_ASSUMPTIONS as A, SYNTHETIC_PROPERTIES } from "../src/data/synthetic.ts";
 import { type Assumptions, EngineInputError, dollars, evaluate, pctOf } from "../src/engine/index.ts";
 import { DEFAULT_RISK, NO_RISK, type RiskOptions, type TrialDetail, replayTrial, stressTest } from "../src/risk/index.ts";
-import { RandomStream } from "../src/risk/random.ts";
+import { RandomStream } from "../src/random.ts";
 import { type Plan, type PlanSettings, type PortfolioInput, solvePortfolio } from "../src/solver/index.ts";
 import { randomPortfolio } from "./random-portfolio.ts";
 

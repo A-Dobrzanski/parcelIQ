@@ -24,7 +24,7 @@ export const RISK_FIELDS = [
 ] as const;
 
 export interface Inputs {
-  budget: string; reserve: string; months: string; limit: string; sameMonth: boolean; sellingCosts: boolean;
+  budget: string; reserve: string; months: string; limit: string; seconds: string; sameMonth: boolean; sellingCosts: boolean;
   /** Where the properties come from. Empty until the person chooses. */
   source: "" | "saved" | "examples";
   /** Changes to saved properties, by id. */
@@ -44,13 +44,15 @@ export interface Request {
   seed: number;
   /** Highest acceptable share of failed trials, 0 to 100. */
   limit: number;
+  /** Longest time to spend on one search. */
+  seconds: number;
 }
 
 const money = (cents: number) => (cents / 100).toLocaleString("en-US");
 const rate = (ppm: number) => String(ppm / 10_000);
 
 export const defaultInputs = (): Inputs => ({
-  budget: "400,000", reserve: "50,000", months: "60", limit: "10", sameMonth: false, sellingCosts: false, source: "", edits: {},
+  budget: "400,000", reserve: "50,000", months: "60", limit: "10", seconds: "30", sameMonth: false, sellingCosts: false, source: "", edits: {},
   properties: SYNTHETIC_PROPERTIES.map((p) => ({
     id: p.id, name: p.name, hasLiens: p.hasLiens ?? false,
     purchasePrice: money(p.purchasePrice), rehabBudget: money(p.rehabBudget), rehabMonths: String(p.rehabMonths),
@@ -100,6 +102,7 @@ export function toRequest(i: Inputs, rows: SavedRow[] = []): Request {
   if (i.limit.trim() === "" || !(limit >= 0 && limit <= 100)) throw new Error("The failure rate you accept must be from 0 to 100.");
   return {
     limit,
+    seconds: whole("Longest search", i.seconds, 1, 600),
     trials: whole("Trials", i.risk.trials, 100, 20_000),
     seed: whole("Seed", i.risk.seed, 0, 4_294_967_295),
     settings: {

@@ -91,3 +91,44 @@ describe("rules", () => {
     expect(() => solvePortfolio({ ...full(), properties: [SYNTHETIC_PROPERTIES[0]!, SYNTHETIC_PROPERTIES[0]!] })).toThrow(/unique/);
   });
 });
+
+describe("progress and stopping", () => {
+  // Best plan known for this set, from a longer run. HiGHS proves the same figure.
+  const twelve: PortfolioInput = {
+    ...full({ reserve: dollars(50_000) }),
+    properties: randomPortfolio(1, 12, 40).properties.map((p) => ({ ...p, hasLiens: false })),
+  };
+  const known = 234_532_416;
+
+  test("the two figures close in on the answer and never cross it", { timeout: 60_000 }, () => {
+    let best = -Infinity;
+    let upperBound = Infinity;
+    let calls = 0;
+    const plan = solvePortfolio(twelve, (p) => {
+      expect(p.best).toBeGreaterThanOrEqual(best);
+      expect(p.upperBound).toBeLessThanOrEqual(upperBound);
+      expect(p.best).toBeLessThanOrEqual(known);
+      expect(p.upperBound).toBeGreaterThanOrEqual(known);
+      ({ best, upperBound } = p);
+      calls++;
+      return true;
+    });
+    expect(calls).toBeGreaterThan(10);
+    expect([plan.status, plan.netWorth, plan.upperBound]).toEqual(["optimal", known, known]);
+  });
+
+  test.each([1, 40, 150])("stopping at call %i keeps a workable plan and a true upper bound", { timeout: 60_000 }, (at) => {
+    let calls = 0;
+    const plan = solvePortfolio(twelve, () => ++calls < at);
+    expect(calls).toBe(at);
+    expect(plan.status).toBe("limit");
+    expect(Math.min(...plan.cash)).toBeGreaterThanOrEqual(dollars(50_000));
+    expect(plan.netWorth).toBeLessThanOrEqual(known);
+    expect(plan.upperBound).toBeGreaterThanOrEqual(known);
+  });
+
+  test("watching the search does not change the plan", () => {
+    const input = full({ planMonths: 30 });
+    expect(solvePortfolio(input, () => true)).toEqual(solvePortfolio(input));
+  });
+});

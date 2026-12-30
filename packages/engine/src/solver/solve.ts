@@ -1,7 +1,7 @@
 import { type Cents, EngineInputError, simulate } from "../engine/index.ts";
 import { buildOptions } from "./options.ts";
 import { SCORE_SCALE, SKIP, search } from "./search.ts";
-import type { DealOption, Plan, PlannedDeal, PortfolioInput } from "./types.ts";
+import type { DealOption, Plan, PlannedDeal, PortfolioInput, Progress } from "./types.ts";
 
 const DEFAULT_MAX_NODES = 200_000;
 
@@ -20,8 +20,13 @@ function validateSettings({ settings: s, properties }: PortfolioInput): void {
   if (issues.length > 0) throw new EngineInputError(issues);
 }
 
-/** Finds the purchases, strategies and closing months that end with the most net worth. */
-export function solvePortfolio(input: PortfolioInput): Plan {
+/**
+ * Finds the purchases, strategies and closing months that end with the most net worth.
+ *
+ * onProgress is called every few milliseconds of work; return false to stop with the best plan so far.
+ * Stopping by the clock can give a different plan on a slower computer. maxNodes always gives the same one.
+ */
+export function solvePortfolio(input: PortfolioInput, onProgress?: (progress: Progress) => boolean): Plan {
   validateSettings(input);
   const { settings } = input;
   const { eligible, options, excluded } = buildOptions(input);
@@ -31,8 +36,15 @@ export function solvePortfolio(input: PortfolioInput): Plan {
   const largest = options.reduce((sum, list) => sum + Math.max(...list.map((o) => Math.abs(o.gain))), 0);
   if (largest * SCORE_SCALE > Number.MAX_SAFE_INTEGER / 4) throw new RangeError("Deals are too large to compare exactly");
 
+  const worth = (score: number): Cents => settings.budget + Math.ceil(score / SCORE_SCALE);
   const nextMonth = (settings.reuseCash ?? "next-month") === "next-month";
-  const found = search(options, available, nextMonth, settings.maxNodes ?? DEFAULT_MAX_NODES);
+  const found = search(options, available, nextMonth, {
+    maxNodes: settings.maxNodes ?? DEFAULT_MAX_NODES,
+    ...(onProgress && {
+      onProgress: (best: number, bound: number, nodes: number) =>
+        onProgress({ best: worth(best), upperBound: worth(bound), nodes }),
+    }),
+  });
   const chosen = found.choice.flatMap((index, p) => (index === SKIP ? [] : [options[p]![index]!]));
 
   const cash = Array.from({ length: settings.planMonths + 1 }, (_, m) =>
@@ -45,7 +57,7 @@ export function solvePortfolio(input: PortfolioInput): Plan {
     deals: chosen.map((o) => describe(input, eligible[o.property]!, o))
       .sort((a, b) => a.startMonth - b.startMonth),
     netWorth, endingCash, endingEquity, cash,
-    upperBound: found.complete ? netWorth : settings.budget + Math.ceil(found.bound / SCORE_SCALE),
+    upperBound: found.complete ? netWorth : worth(found.bound),
     nodes: found.nodes,
     excluded,
   };

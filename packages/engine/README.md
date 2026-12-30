@@ -89,8 +89,14 @@ property closes, and every property stays available until bought.
 
 **Ties.** Equal plans are separated by earlier closings, then property order, so there is one answer.
 
-**Method.** Branch and bound. Upper bounds come from putting a price on each month's cash, which can only
-overestimate, so "optimal" is a proof. `maxNodes` counts steps, not seconds, so results repeat exactly.
+**Method.** A quick randomized search from a fixed seed finds a good plan, then branch and bound proves the best one.
+Upper bounds come from putting a price on each month's cash, which can only overestimate, so "optimal" is a proof.
+Proving gets much slower as properties are added: 8 take a second or two and 12 about 7 seconds over five years,
+while 16 may not finish. When stopped early, `status` is "limit" and `upperBound` says what no plan can beat.
+
+**Stopping.** `maxNodes` counts steps, so results repeat exactly. `solvePortfolio(input, onProgress)` reports the best
+plan's net worth and the upper bound as it runs; return false to stop. Stopping by the clock can give a different
+plan on a slower computer.
 
 **Checks.** `npx vitest` compares the exact deals with an exhaustive search written separately
 (`tests/exhaustive.ts`). `node scripts/exhaustive-campaign.ts 1500 3 24 5000` runs a longer campaign.

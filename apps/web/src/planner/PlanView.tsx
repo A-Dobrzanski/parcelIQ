@@ -1,6 +1,6 @@
 import type { Spread } from "../../../../packages/engine/src/risk/index.ts";
 import { CashChart } from "./CashChart.tsx";
-import { failureRate, type Result } from "./calculate.ts";
+import { failureRate, gap, type Result } from "./calculate.ts";
 import { STRATEGY_LABELS, whole } from "./format.ts";
 import type { Request } from "./inputs.ts";
 import { Box, Problem, Quiet, Scroll, Totals } from "./ui.ts";
@@ -25,7 +25,7 @@ export function PlanView({ result, request }: { result: Result; request: Request
       )}
       <Quiet>
         {plan.status === "optimal" ? "This is the proven best plan for these numbers, before income tax."
-          : `Best plan found before the search limit. Nothing can beat ${whole(plan.upperBound)}. Before income tax.`}
+          : `This is the best plan found in ${request.seconds} seconds, before income tax. A better one may exist, but none can beat ${whole(plan.upperBound)}, ${gap(plan.netWorth, plan.upperBound).toFixed(1)}% more. A longer search may narrow that.`}
         {" "}Cash at the end is {whole(plan.endingCash)} and equity is {whole(plan.endingEquity)}.
       </Quiet>
       <Box>

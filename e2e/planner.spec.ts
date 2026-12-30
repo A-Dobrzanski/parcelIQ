@@ -27,3 +27,15 @@ test("finds a plan, shows a ledger, compares reserves and keeps edits", async ({
   await page.getByRole("button", { name: "Reset to placeholders" }).click();
   await expect(page.getByLabel("Alder bungalow Price ($)")).toHaveValue("265,000");
 });
+
+test("a search cut short shows its progress and how far off the plan could be", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/?view=planner");
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByLabel("Plan length (months)").fill("120");
+  await page.getByLabel("Longest search (seconds)").fill("2");
+  await page.getByRole("button", { name: "Find the best plan" }).click();
+  await expect(page.getByText(/Searching, \d+ of up to 2 seconds\. Best net worth so far \$/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("region", { name: "Deals in the plan" })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/best plan found in 2 seconds.*none can beat \$[\d,]+, \d+\.\d% more/)).toBeVisible();
+});

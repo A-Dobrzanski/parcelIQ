@@ -1,13 +1,14 @@
-import { failureRate, richestWithin } from "./calculate.ts";
+import { failureRate, gap, richestWithin } from "./calculate.ts";
 import { whole } from "./format.ts";
 import type { Request } from "./inputs.ts";
+import { ProgressLine } from "./ProgressLine.tsx";
 import { Box, Button, Problem, Quiet, Row, Scroll } from "./ui.ts";
 import type { JobState } from "./useJob.ts";
 
 interface Props { job: JobState; onRun: () => void; onUse: (reserve: string, request: Request) => void }
 
 export function Reserves({ job, onRun, onUse }: Props) {
-  const { results, request, working, error } = job;
+  const { results, request, working, error, progress } = job;
   // Named only once every reserve has been tried, so the highlight does not jump around.
   const best = request && !working ? richestWithin(results, request.limit) : null;
   return (
@@ -15,6 +16,7 @@ export function Reserves({ job, onRun, onUse }: Props) {
       <h3>What a bigger reserve costs and buys</h3>
       <Quiet>Each reserve gets its own best plan, stress tested with the same seed. The highlighted row is the richest one that stays within the failure rate you accept, among those tried.</Quiet>
       <Button type="button" onClick={onRun} disabled={working}>{working ? "Comparing…" : "Compare reserves"}</Button>
+      {working && <ProgressLine progress={progress} seconds={request?.seconds ?? 0} />}
       {error && <Problem role="alert">{error}</Problem>}
       {request && results.length > 0 && (
         <>
@@ -34,6 +36,10 @@ export function Reserves({ job, onRun, onUse }: Props) {
               </tbody>
             </table>
           </Scroll>
+          {results.some((r) => r.plan.status === "limit") && (
+            <Quiet>Some searches ran out of time, so a better plan may exist for those reserves: {results.filter((r) => r.plan.status === "limit")
+              .map((r) => `${whole(r.reserve)} (at most ${gap(r.plan.netWorth, r.plan.upperBound).toFixed(1)}% more)`).join(", ")}.</Quiet>
+          )}
           {!working && !best && <Problem role="status">None of these reserves stays within {request.limit}%. Try a larger reserve or budget.</Problem>}
         </>
       )}

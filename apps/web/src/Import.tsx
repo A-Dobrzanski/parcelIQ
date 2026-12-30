@@ -52,10 +52,10 @@ export function Import() {
   return (
     <>
       <Header current="import" />
-      <main className={styles.page}>
+      <main className={`${styles.page} ${styles.help}`}>
         <section aria-label="Import a file">
           <h2>Import a file</h2>
-          <p>Use synthetic data only. A row that matches an existing record updates it, and there is no undo.</p>
+          <p className={styles.lead}>Use synthetic data only. A row that matches an existing record updates it, and there is no undo.</p>
           <form className={styles.upload} onSubmit={submit}>
             <label>What is in the file
               <select value={kind} disabled={running} onChange={(e) => setKind(e.target.value as ImportKind)}>
@@ -84,7 +84,7 @@ export function Import() {
         )}
 
         <section aria-label="Earlier imports">
-          <h2>Earlier imports</h2>
+          <h3>Earlier imports</h3>
           {historyError && <p role="alert">{historyError}</p>}
           {!history ? (!historyError && <p role="status">Loading…</p>) : history.length === 0 ? <p>Nothing has been imported yet.</p> : (
             <div className={styles.scroll}>

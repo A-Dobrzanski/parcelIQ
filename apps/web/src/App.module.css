@@ -8,6 +8,7 @@
 
 .page { max-width: 90rem; margin: 0 auto; padding: 1.25rem 1.25rem 3rem; }
 .page h2 { margin: 1.75rem 0 0.75rem; font-size: 1.3rem; }
+.page > h2:first-child:after, .page > section:first-child h2:after { content: ""; display: block; margin-top: 0.25rem; width: 5rem; height: 3px; background: var(--flag); }
 .page > h2:first-child, .page > section:first-child h2 { margin-top: 0.25rem; }
 .note { margin: 0 0 1rem; color: var(--muted); }
 .page input, .page select, .page textarea { font: inherit; color: var(--ink); min-width: 0; min-height: 2.35rem; padding: 0.4rem 0.6rem; border: 1px solid var(--field); border-radius: 5px; background: var(--surface); }
@@ -34,6 +35,7 @@
 .page .searches li button { min-height: 0; padding: 0.15rem 0.5rem; font-size: 0.85rem; }
 .page .searches li button.open { background: none; border: 0; padding-left: 0; color: var(--accent); font-size: 0.95rem; font-weight: 400; text-align: left; text-decoration: underline; overflow-wrap: anywhere; }
 .page .searches li button.open[aria-current] { font-weight: 700; text-decoration: none; }
+.page form p { color: var(--warn); }
 .searches > button { width: 100%; }
 .searches form { display: grid; gap: 0.5rem; }
 .searches label { display: grid; gap: 0.2rem; }
@@ -45,7 +47,8 @@
 .page th, .page td { text-align: left; padding: 0.6rem 0.55rem; border-bottom: 1px solid var(--line); }
 .page thead th { font-size: 0.85rem; font-weight: 600; color: var(--muted); background: var(--tint); }
 .page tbody tr:last-child > * { border-bottom: 0; }
-.page tbody tr:hover > td { background: color-mix(in srgb, var(--tint) 55%, transparent); }
+.page tbody tr:hover > td { background: color-mix(in srgb, var(--tint) 55%, transparent); cursor: pointer; }
+.page tbody tr:nth-child(even) { background-color: var(--tint); }
 .page td span { display: block; color: var(--muted); font-size: 0.85em; }
 .page td > a:first-child { font-family: var(--serif); font-weight: 700; font-size: 1.02rem; }
 .page td .status, .page td .tag { display: inline-block; padding: 0.05rem 0.55rem; border-radius: 1rem; border: 1px solid var(--line); color: var(--muted); font-size: 0.82rem; }
@@ -83,9 +86,9 @@
 .outcome { margin-bottom: 1.5rem; }
 .page td.reason { white-space: normal; }
 
-.entry { display: grid; gap: 1rem; max-width: 52rem; }
+.entry { display: grid; gap: 1rem; }
 .entry fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: 0.85rem; align-items: end; min-width: 0; margin: 0; padding: 0.75rem 1rem 1.1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
-.entry legend { float: left; width: 100%; grid-column: 1 / -1; padding: 0; font: 700 1.05rem var(--serif); }
+.entry legend { float: left; width: 100%; grid-column: 1 / -1; padding: 0; font: 700 1.5rem var(--serif); }
 .entry label { display: grid; gap: 0.25rem; min-width: 0; }
 .entry .note { margin: -0.5rem 0 0; }
 .entry > button { justify-self: start; }

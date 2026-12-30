@@ -30,16 +30,17 @@ export function Pipeline() {
   return (
     <>
       <Header current="pipeline" />
-      <main className={styles.page}>
+      <main className={`${styles.page} ${styles.help}`}>
+        <h2>Pipeline</h2>
         {error && <p role="alert">{error}</p>}
         {!items ? (!error && <p role="status">Loading…</p>)
-          : items.length === 0 ? <p>Nothing saved yet. Use Save on a search result to start your pipeline.</p>
+          : items.length === 0 ? <p className={styles.lead}>Nothing saved yet. Use Save on a search result to start your pipeline.</p>
           : STAGES.map((stage) => {
             const inStage = items.filter((i) => i.stage === stage);
             if (!inStage.length) return null;
             return (
               <section key={stage} aria-label={STAGE_LABELS[stage]}>
-                <h2>{STAGE_LABELS[stage]} ({inStage.length})</h2>
+                <h3>{STAGE_LABELS[stage]} ({inStage.length})</h3>
                 <div className={styles.cards}>
                   {inStage.map((item) => <Card key={item.property_id} item={item} run={run} />)}
                 </div>
